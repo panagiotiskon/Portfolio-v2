@@ -27,8 +27,8 @@ const parseRuns = (s: string): Run[] =>
 export const BIO: Bio = {
   tag: "THE DEVELOPER WHO FENCES",
   paras: [
-    "Computer Science graduate from the University of Athens, building web applications across the full stack. Programming and science contests since high school, then hackathons and seminars at university.",
-    "Off the keyboard: 18 years in sabre fencing, 10 of them at a professional level. I've represented Greece at the 2026 [[Mediterranean Games]], the 2023 [[European Games]], and European and World Championships, and I'm a certified [[International Fencing Referee]].",
+    "With a Computer Science BSc from the University of Athens, he builds web applications across the full stack. He also likes competing in hackathons and science contests since high school.",
+    "Off the keyboard: 18 years in sabre fencing, 10 of them at a professional level. Represented Greece at the 2026 [[Mediterranean Games]], the 2023 [[European Games]], and European and World Championships, and is a certified [[International Fencing Referee]].",
   ].map(parseRuns),
 };
 

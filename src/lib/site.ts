@@ -12,7 +12,7 @@ export const SITE = {
   title: "Panagiotis Kontoeidis · Full Stack Developer",
   shortTitle: "FENCE_THE_BUG.EXE",
   description:
-    "Full stack developer from Athens, Greece. I build web apps with React, Node.js and Java + Spring Boot, from fast frontends to REST APIs and microservices. See my experience, projects and skills.",
+    "Curious fullstack developer from Athens building web apps. See my experience, projects and skills.",
   jobTitle: "Software Engineer",
   keywords: [
     "Panagiotis Kontoeidis",
@@ -31,7 +31,6 @@ export const SITE = {
     "RxJS",
     "MySQL",
     "REST APIs",
-    "microservices",
   ],
   sameAs: [LINKS.github, LINKS.linkedin],
 };
