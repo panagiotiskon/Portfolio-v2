@@ -55,6 +55,7 @@ export const POSES = {
     hand: [0.74, 0.6, 0.14], blade: [0.7, 0.68, 0.05], off: [-0.4, 0.2, -0.32], aim: 0.15, idle: 0,
   }),
   parry5: from(EG, { py: 0.72, lean: -0.05, hand: [0.4, 0.74, 0.3], blade: [0.3, 0.16, -0.95], idle: 0 }),
+  parry3: from(EG, { py: 0.74, lean: 0.0, hand: [0.42, 0.24, 0.48], blade: [0.42, 0.9, 0.14], idle: 0 }),
   parry4: from(EG, { py: 0.76, lean: 0.0, hand: [0.42, 0.26, -0.14], blade: [0.42, 0.9, -0.16], idle: 0 }),
   riposte: from(EG, {
     px: 0.14, py: 0.7, ff: [0.52, 0, 0.03], lean: 0.24, hand: [0.7, 0.56, 0.12], blade: [0.9, 0.4, -0.1],
@@ -78,6 +79,28 @@ export const POSES = {
   chop: from(EG, {
     px: 0.42, py: 0.6, ff: [0.96, 0, 0.03], bf: [-0.42, 0, -0.06], lean: 0.32, twist: 0.9, hand: [0.7, 0.84, 0.1],
     blade: [0.98, 0.1, -0.34], off: [-0.5, 0.14, -0.32], idle: 0,
+  }),
+  // The Bug winds up for each cut long enough to be read.
+  windHead: from(EG, { py: 0.72, lean: -0.08, hand: [0.2, 1.0, 0.14], blade: [-0.62, 0.78, 0.05], off: [-0.34, 0.3, -0.4], hp: 0.1, idle: 0 }),
+  windChest: from(EG, { py: 0.7, lean: 0.02, twist: 1.35, hand: [0.14, 0.5, 0.62], blade: [-0.1, 0.66, 0.75], off: [-0.1, 0.24, -0.5], idle: 0 }),
+  windFlank: from(EG, { py: 0.7, lean: 0.06, twist: 0.15, hand: [0.42, 0.46, -0.36], blade: [-0.08, 0.66, -0.75], off: [-0.44, 0.2, -0.3], idle: 0 }),
+  cutChest: from(EG, {
+    px: 0.42, py: 0.6, ff: [0.96, 0, 0.03], bf: [-0.42, 0, -0.06], lean: 0.3, twist: 0.8, hand: [0.74, 0.5, 0.26],
+    blade: [0.94, 0.24, -0.2], off: [-0.5, 0.14, -0.32], idle: 0,
+  }),
+  cutFlank: from(EG, {
+    px: 0.42, py: 0.6, ff: [0.96, 0, 0.03], bf: [-0.42, 0, -0.06], lean: 0.3, twist: 0.6, hand: [0.76, 0.46, -0.16],
+    blade: [0.92, 0.2, -0.34], off: [-0.5, 0.14, -0.32], idle: 0,
+  }),
+  /** Knocked back off the front foot. */
+  reel: from(EG, {
+    px: -0.26, py: 0.72, ff: [0.34, 0.26, 0.12], bf: [-0.5, 0, -0.08], fp: 0.9, lean: -0.52, side: 0.16, twist: 0.2,
+    hand: [0.2, 0.86, 0.6], blade: [-0.3, 0.9, 0.5], off: [0.02, 0.66, -0.6], hp: 0.5, idle: 0,
+  }),
+  /** Both hands up, on its toes. */
+  cheer: from(STAND, {
+    py: 0.95, ff: [0.08, 0.02, 0.2], bf: [-0.06, 0.02, -0.2], fp: -0.3, bp: -0.3, lean: -0.1, twist: 0,
+    hand: [0.1, 0.9, 0.46], blade: [0.1, 0.9, 0.3], off: [0.1, 0.9, -0.46], hp: 0.3, idle: 1,
   }),
   slump: from(STAND, { py: 0.86, lean: 0.24, hp: -0.5, hand: [0.24, -0.12, 0.3], blade: [0.5, -0.85, 0.1], off: [0.06, -0.12, -0.3] }),
   roar: from(EG, {

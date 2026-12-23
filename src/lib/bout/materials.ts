@@ -20,6 +20,10 @@ export const U = {
   uSpot: { value: new THREE.Vector4(0, 0, 11, 1) },
   uHouse: { value: v3("#4a4590") },
   uFog: { value: v3("#120f2b") },
+  /** Depth of the people on the piste as the key light sees them. */
+  uShMap: { value: null as THREE.Texture | null },
+  uShMat: { value: new THREE.Matrix4() },
+  uCam: { value: new THREE.Vector3() },
 };
 
 export const DITHER = /* glsl */ `
@@ -30,19 +34,42 @@ float bayer4(vec2 a){ return bayer2(.5 * a) * .25 + bayer2(a); }
 export const LIGHT = /* glsl */ `
 uniform float uTime; uniform float uCell; uniform vec3 uKey; uniform vec3 uShade;
 uniform vec3 uRimCol; uniform vec3 uRimDir; uniform vec4 uSpot; uniform vec3 uHouse; uniform vec3 uFog;
+uniform sampler2D uShMap; uniform mat4 uShMat;
 ${DITHER}
+float shTap(vec3 q){ return step(q.z, texture(uShMap, q.xy).r); }
+/** 1 in the light, 0 in the shadow of someone. */
+float castLight(vec3 w, vec3 n){
+  vec4 h = uShMat * vec4(w + n * .022, 1.);
+  vec3 q = h.xyz * .5 + .5;
+  if (q.x < 0. || q.x > 1. || q.y < 0. || q.y > 1. || q.z > 1.) return 1.;
+  q.z -= .0012;
+  vec2 e = vec2(.0005, .0011);
+  return (shTap(q) * 2. + shTap(q + vec3(e.x, 0., 0.)) + shTap(q - vec3(e.x, 0., 0.)) + shTap(q + vec3(0., e.y, 0.)) + shTap(q - vec3(0., e.y, 0.))) / 6.;
+}
 float pool(vec3 w){ return uSpot.w * (1. - smoothstep(uSpot.z * .55, uSpot.z, length((w.xz - uSpot.xy) * vec2(.72, 1.)))); }
-vec3 shadeToon(vec3 base, vec3 n, vec3 nv, vec3 view, vec3 w, float metal, float d){
+vec3 shadeToon(vec3 base, vec3 n, vec3 nv, vec3 view, vec3 w, float metal, float jelly, float d){
   float k = dot(n, uKey);
-  float lit = smoothstep(-.03, .03, k - .12 + d * .42);
+  float sun = castLight(w, n);
+  float lit = smoothstep(-.03, .03, min(k, mix(-.5, 1., sun)) - .1 + d * .26);
+  // a third, darker step where the form turns fully away
+  float deep = smoothstep(-.03, .03, -k - .52 + d * .2);
   float p = clamp(pool(w) + d * .16, 0., 1.);
   vec3 c = mix(base * uShade, base, lit);
-  float spec = smoothstep(.0, .05, dot(reflect(-uKey, n), normalize(cameraPosition - w)) - .72 + d * .3);
+  c = mix(c, base * uShade * uShade * 1.15, deep * .8);
+  c += base * .16 * smoothstep(-.02, .02, k - .78 + d * .2) * sun;
+  float spec = sun * smoothstep(.0, .05, dot(reflect(-uKey, n), normalize(cameraPosition - w)) - .72 + d * .3);
   c += metal * spec * vec3(.28, .3, .36);
   c = mix(c * uHouse, c, p);
   float edge = 1. - abs(dot(nv, view));
-  float rim = smoothstep(0., .06, edge - .58 + d * .22) * smoothstep(-.1, .35, dot(n, uRimDir));
-  c = mix(c, uRimCol, rim * .8 * (.35 + .65 * p));
+  // sweets: light travels through and comes out on the far side, with one hard window highlight
+  if (jelly > .01) {
+    float thru = smoothstep(-.25, .95, -k) * .75 + smoothstep(.45, 1., edge) * .4;
+    c = mix(c, base * 1.12 + vec3(.13, .07, .06), clamp(thru + .22 + d * .1, 0., .9) * jelly);
+    float win = dot(reflect(-uKey, n), normalize(cameraPosition - w));
+    c = mix(c, vec3(1., .97, .95), jelly * (smoothstep(.93, .94, win) * .95 + smoothstep(.79, .8, win) * .16));
+  }
+  float rim = smoothstep(0., .06, edge - .5 + d * .16) * smoothstep(-.05, .4, dot(n, uRimDir));
+  c = mix(c, uRimCol * 1.08, rim * .95 * (.35 + .65 * p));
   return c;
 }
 `;
@@ -55,6 +82,8 @@ export type ToonOpts = {
   /** 0 to 1: how strongly the ink line draws on this surface. */
   line?: number;
   metal?: number;
+  /** 0 to 1: gummy sweet. */
+  jelly?: number;
   /** Light of its own, ignoring the rig. */
   glow?: number;
   /** Ground: lit by the pool, not by its normal. */
@@ -101,7 +130,7 @@ const toonFrag = /* glsl */ `
 precision highp float;
 layout(location = 0) out vec4 o0; layout(location = 1) out vec4 o1;
 in vec3 vNw; in vec3 vNv; in vec3 vW; in vec3 vView; in vec3 vCol; in vec2 vUv2;
-uniform vec3 uColor; uniform float uId; uniform float uLine; uniform float uMetal; uniform float uGlow; uniform float uHoles;
+uniform vec3 uColor; uniform float uId; uniform float uLine; uniform float uMetal; uniform float uJelly; uniform float uGlow; uniform float uHoles;
 #ifdef MAP
 uniform sampler2D uMap;
 #endif
@@ -125,9 +154,10 @@ void main(){
   vec3 c;
   #ifdef GROUND
   float p = clamp(pool(vW) + d * .5, 0., 1.);
+  p *= mix(.34, 1., castLight(vW, vec3(0., 1., 0.)));
   c = mix(base * uHouse, base, p);
   #else
-  c = shadeToon(base, n, nv, normalize(vView), vW, uMetal, d);
+  c = shadeToon(base, n, nv, normalize(vView), vW, uMetal, uJelly, d);
   #endif
   c = mix(c, base, uGlow);
   #ifdef MIRROR
@@ -159,6 +189,7 @@ export function toon(o: ToonOpts, extra: { mirror?: boolean } = {}) {
       uId: { value: o.id / 255 },
       uLine: { value: extra.mirror ? 0.25 : (o.line ?? 1) },
       uMetal: { value: o.metal ?? 0 },
+      uJelly: { value: o.jelly ?? 0 },
       uGlow: { value: o.glow ?? 0 },
       uHoles: { value: o.holes ?? 0 },
       uMap: { value: o.map ?? null },
@@ -167,28 +198,17 @@ export function toon(o: ToonOpts, extra: { mirror?: boolean } = {}) {
   });
 }
 
-/** The two hard shadows the floodlights throw: the mesh itself, flattened onto the piste. */
-export function shadowMaterial(id: number, dir: [number, number]) {
-  return new THREE.ShaderMaterial({
-    glslVersion: THREE.GLSL3,
+/** Depth only, from the key light. */
+export const depthMaterial = () =>
+  new THREE.ShaderMaterial({
     side: THREE.DoubleSide,
-    uniforms: { ...U, uDir: { value: new THREE.Vector2(...dir) }, uId: { value: id / 255 } },
-    vertexShader: /* glsl */ `
-      uniform vec2 uDir; out vec3 vW;
-      void main(){
-        vec4 w = modelMatrix * vec4(position, 1.);
-        w.xz += uDir * max(w.y, 0.); w.y = .006;
-        vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w;
-      }`,
-    fragmentShader: /* glsl */ `
-      precision highp float; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
-      in vec3 vW; uniform float uId; uniform float uCell; uniform vec3 uFog; ${DITHER}
-      void main(){
-        if (abs(vW.z) > 1. || bayer4(gl_FragCoord.xy / uCell) < .38) discard;
-        o0 = vec4(uFog * .55, 0.); o1 = vec4(uId, .5, .5, 0.);
-      }`,
+    vertexShader: `void main(){ vec4 p = vec4(position, 1.);
+      #ifdef USE_INSTANCING
+      p = instanceMatrix * p;
+      #endif
+      gl_Position = projectionMatrix * modelViewMatrix * p; }`,
+    fragmentShader: "void main(){ gl_FragColor = vec4(1.); }",
   });
-}
 
 /** Additive light: beams, trails, arcs. Leaves the id target untouched. */
 export function light(frag: string, uniforms: Record<string, THREE.IUniform>, vert?: string) {

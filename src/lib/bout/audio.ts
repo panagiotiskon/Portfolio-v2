@@ -102,6 +102,12 @@ export class BoutAudio {
     this.clash();
     this.tone(330, 0.5, 0.12, "square", 0.05);
   }
+  /** The hall holds its breath; you hear your own heart. */
+  heart() {
+    if (!this.c || !this.on) return;
+    this.tone(56, 0.16, 0.5, "sine");
+    this.tone(48, 0.2, 0.4, "sine", 0.2);
+  }
   whoosh() {
     if (!this.c || !this.on) return;
     this.burst(400, 1.4, 0.35, 0.5, "bandpass", 2600);

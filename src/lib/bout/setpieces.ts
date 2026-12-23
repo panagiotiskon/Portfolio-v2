@@ -241,15 +241,20 @@ export class Trail {
       g,
       light(
         `uniform vec3 uCol; uniform float uA; void main(){
-           float a = pow(1. - vUv2.x, 1.4) * smoothstep(0., .9, vUv2.y) * uA;
-           a = floor(a * 5. + bayer4(gl_FragCoord.xy / uCell)) / 5.;
-           float hot = smoothstep(.86, 1., vUv2.y) * (1. - vUv2.x);
-           o0 = vec4((uCol + hot) * a, a * .6); o1 = vec4(0.); }`,
+           // a slash: solid ink-edged colour, white along the point, tapering and breaking up behind
+           float x = 1. - (1. - vUv2.x) * uA;
+           if (vUv2.y < .12 + x * .92) discard;
+           if (1.25 - x * 1.15 < bayer4(gl_FragCoord.xy / uCell)) discard;
+           float hot = step(.8 + x * .2, vUv2.y);
+           o0 = vec4(mix(uCol, vec3(1.), hot), .55); o1 = vec4(.985, .5, .5, .55); }`,
         this.u,
       ),
     );
+    const m = this.mesh.material as THREE.ShaderMaterial;
+    m.transparent = false;
+    m.depthWrite = true;
+    m.blending = THREE.NoBlending;
     this.mesh.frustumCulled = false;
-    this.mesh.renderOrder = 23;
   }
   /** `sample(k)` gives tip and base at step k into the past. */
   update(alpha: number, sample: (k: number, tip: THREE.Vector3, base: THREE.Vector3) => void) {

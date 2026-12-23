@@ -2,16 +2,16 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BoutAudio } from "@/lib/bout/audio";
+import type { DuelState, Line } from "@/lib/bout/duel";
 import type { Bout, Frame, Label } from "@/lib/bout/engine";
-import { BEATS, END, STOPS, WINDOWS, type CardId, type StopId } from "@/lib/bout/timeline";
+import { BEATS, END, STOPS, tempo, WINDOWS, type CardId, type StopId } from "@/lib/bout/timeline";
 import { BOUT } from "@/lib/en-garde/content";
 
-/** When the Bug's blade reaches yours, and how early or late a parry still counts. */
-const PARRY_AT = 90.25;
-const WINDOW = 0.42;
-const DUEL_FROM = 86.4;
+/** Where the bout waits while the visitor fences. */
+const DUEL_AT = 88.6;
+const PARRY: Record<string, Line> = { ArrowUp: "head", ArrowLeft: "chest", ArrowRight: "flank" };
 
-export type Duel = { phase: "off" | "live" | "hit" | "miss"; tries: number };
+export type Duel = { phase: "off" | "live" | "won"; s: DuelState | null };
 export type Hud = { card: CardId | null; stop: StopId; left: number; right: number; lamp: Frame["lamp"]; title: boolean; done: boolean; next: string };
 const HUD0: Hud = { card: null, stop: "title", left: 0, right: 0, lamp: "", title: true, done: false, next: BEATS[1][1] };
 
@@ -19,17 +19,16 @@ export function useBout() {
   const track = useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
-  const ring = useRef<HTMLDivElement>(null);
   const labels = useRef<Partial<Record<Label, HTMLElement | null>>>({});
   const engine = useRef<Bout | null>(null);
   const audio = useRef<BoutAudio | null>(null);
   const play = useRef<{ to: number; rate: number; T: number; done?: () => void } | null>(null);
-  const duelRef = useRef<Duel>({ phase: "off", tries: 0 });
+  const duelRef = useRef<Duel>({ phase: "off", s: null });
 
   const [ready, setReady] = useState(false);
   const [failed, setFailed] = useState(false);
   const [hud, setHud] = useState<Hud>(HUD0);
-  const [duel, setDuelState] = useState<Duel>({ phase: "off", tries: 0 });
+  const [duel, setDuelState] = useState<Duel>({ phase: "off", s: null });
   const [playing, setPlaying] = useState(false);
   const [sound, setSound] = useState(false);
   const [retro, setRetro] = useState(false);
@@ -46,10 +45,13 @@ export function useBout() {
   const toT = useCallback(() => Math.min(END, Math.max(0, window.scrollY / scale())), [scale]);
 
   const stop = useCallback(() => {
+    if (duelRef.current.phase === "live") {
+      engine.current?.stopDuel();
+      setDuel({ phase: "off", s: null });
+    }
     if (!play.current) return;
     play.current = null;
     setPlaying(false);
-    if (duelRef.current.phase === "live") setDuel({ phase: "off", tries: 0 });
   }, [setDuel]);
 
   const reduced = useRef(false);
@@ -81,56 +83,36 @@ export function useBout() {
 
   // ------------------------------------------------------------ the duel
   const finish = useCallback(() => playTo(END, 1.15), [playTo]);
-  /** Halt: both fencers go back to the line. */
-  const miss = useCallback(
-    (tries: number) => {
-      setDuel({ phase: "miss", tries });
-      window.scrollTo({ top: DUEL_FROM * scale(), behavior: "instant" });
-      if (engine.current) engine.current.target = DUEL_FROM;
-    },
-    [scale, setDuel],
-  );
-  const live = useCallback(
-    (tries: number) => {
-      setDuel({ phase: "live", tries });
-      const e = engine.current;
-      if (e) e.T = e.target = DUEL_FROM;
-      window.scrollTo({ top: DUEL_FROM * scale(), behavior: "instant" });
-      play.current = {
-        to: PARRY_AT + WINDOW, rate: 1, T: DUEL_FROM,
-        done: () => {
-          // no parry came in time
-          if (tries >= 1) {
-            setDuel({ phase: "hit", tries: 9 });
-            finish();
-          } else miss(tries + 1);
-        },
-      };
-      setPlaying(true);
-    },
-    [finish, miss, scale, setDuel],
-  );
   const startDuel = useCallback(() => {
-    if (reduced.current) {
-      setDuel({ phase: "off", tries: 0 });
+    const e = engine.current;
+    if (!e || reduced.current) {
       jump(END);
-    } else live(duelRef.current.phase === "miss" ? duelRef.current.tries : 0);
-  }, [jump, live, setDuel]);
-  const parry = useCallback(() => {
-    if (duelRef.current.phase !== "live" || !play.current) return;
-    const { tries } = duelRef.current;
-    if (Math.abs(play.current.T - PARRY_AT) <= WINDOW) {
-      setDuel({ phase: "hit", tries });
-      finish();
-    } else if (tries >= 1) {
-      setDuel({ phase: "hit", tries: 9 });
-      finish();
-    } else {
-      play.current = null;
-      setPlaying(false);
-      miss(tries + 1);
+      return;
     }
-  }, [finish, miss, setDuel]);
+    stop();
+    window.scrollTo({ top: DUEL_AT * scale(), behavior: "instant" });
+    e.startDuel();
+    setDuel({ phase: "live", s: null });
+  }, [jump, scale, setDuel, stop]);
+  const onDuel = useCallback(
+    (s: DuelState, event: string) => {
+      if (event === "cue") audio.current?.whoosh();
+      if (event !== "won") {
+        setDuel({ phase: "live", s });
+        return;
+      }
+      setDuel({ phase: "won", s });
+      window.scrollTo({ top: 90.29 * scale(), behavior: "instant" });
+      finish();
+    },
+    [finish, scale, setDuel],
+  );
+  const parry = useCallback((line: Line) => engine.current?.parry(line), []);
+  /** Watch him do it instead. */
+  const watch = useCallback(() => {
+    stop();
+    finish();
+  }, [finish, stop]);
 
   // ------------------------------------------------------------ engine
   useEffect(() => {
@@ -145,6 +127,7 @@ export function useBout() {
 
     let shown = HUD0;
     let lastT = -1;
+    let beat = 0;
     const onFrame = (f: Frame) => {
       const { T } = f;
       const card = (Object.keys(WINDOWS) as CardId[]).find((c) => T >= WINDOWS[c][0] && T <= WINDOWS[c][1]) ?? null;
@@ -164,15 +147,13 @@ export function useBout() {
           const w = (el.firstElementChild as HTMLElement | null)?.offsetWidth ?? 0;
           if (p) el.style.transform = `translate(${Math.max(-6, Math.min(st.clientWidth - w - 24, p.x)).toFixed(1)}px, ${p.y.toFixed(1)}px)`;
         }
-      if (ring.current) {
-        const k = Math.max(0, PARRY_AT - T);
-        ring.current.style.transform = `scale(${1 + k * 0.85})`;
-        ring.current.style.opacity = String(Math.max(0, Math.min(1, 1.4 - k * 0.34)));
-        ring.current.dataset.now = Math.abs(PARRY_AT - T) <= WINDOW ? "1" : "0";
-      }
       const v = Math.abs(f.speed);
       if (Math.floor(T) !== Math.floor(lastT) && v > 0.8 && T > 10) audio.current?.whoosh();
       lastT = T;
+      if (T > 84 && T < 91 && performance.now() - beat > 820) {
+        beat = performance.now();
+        audio.current?.heart();
+      }
       audio.current?.level(T > 84 && T < 91.6 ? 0.02 : T > 92 ? 0.9 : 0.3 + (f.lamp ? 0.2 : 0));
     };
 
@@ -187,7 +168,7 @@ export function useBout() {
       last = now;
       const p = play.current;
       if (!p) return;
-      p.T += Math.sign(p.to - p.T) * p.rate * dt;
+      p.T += Math.sign(p.to - p.T) * p.rate * tempo(p.T) * dt;
       const over = p.T >= p.to;
       if (over) p.T = p.to;
       window.scrollTo({ top: p.T * scale(), behavior: "instant" });
@@ -202,11 +183,15 @@ export function useBout() {
       if (e.pointerType !== "mouse" || !engine.current) return;
       engine.current.pointer = { x: (e.clientX / window.innerWidth) * 2 - 1, y: (e.clientY / window.innerHeight) * 2 - 1 };
     };
-    const takeover = () => stop();
+    const takeover = (e: Event) => {
+      // a finger that slides on a parry button is still fencing
+      if (e.type === "touchmove" && duelRef.current.phase === "live" && (e.target as Element).closest?.(".guards")) return;
+      stop();
+    };
     const key = (e: KeyboardEvent) => {
-      if (duelRef.current.phase === "live" && (e.code === "Space" || e.code === "Enter")) {
+      if (duelRef.current.phase === "live" && PARRY[e.code]) {
         e.preventDefault();
-        parry();
+        parry(PARRY[e.code]);
       } else if (["ArrowDown", "ArrowUp", "PageDown", "PageUp", "Home", "End"].includes(e.code)) stop();
     };
     const motion = () => {
@@ -229,6 +214,7 @@ export function useBout() {
           reduced: mq.matches,
           low,
           onFrame,
+          onDuel,
           onHit: (h) => {
             const a = audio.current;
             if (h === "parry") a?.clash();
@@ -277,7 +263,7 @@ export function useBout() {
       audio.current?.dispose();
       audio.current = null;
     };
-  }, [parry, scale, stop, toT]);
+  }, [onDuel, parry, scale, stop, toT]);
 
   /** Ref for a tag that follows something in the hall. */
   const pin = useCallback((l: Label) => (el: HTMLElement | null) => {
@@ -297,5 +283,5 @@ export function useBout() {
     engine.current?.wave();
   }, []);
 
-  return { track, stage, canvas, ring, pin, ready, failed, hud, duel, playing, sound, retro, next, goto, stop, startDuel, parry, toggleSound, toggleRetro, wave };
+  return { track, stage, canvas, pin, ready, failed, hud, duel, playing, sound, retro, next, goto, stop, startDuel, parry, watch, toggleSound, toggleRetro, wave };
 }

@@ -1,10 +1,13 @@
 // Owns the renderer and the frame. Give it a target T and it chases it; everything else follows.
 import * as THREE from "three";
 import { Arena, Confetti, type Milestones } from "./arena";
+import { Courtside } from "./courtside";
 import { Crowd } from "./crowd";
-import { Fencer, Shatter } from "./fencer";
+import { Duel, DUEL_X, type DuelState, type Line } from "./duel";
+import { CAST, Fencer, Shatter, type Acting, type Target } from "./fencer";
 import { bump, clamp, lerp, ss } from "./math";
-import { U } from "./materials";
+import { depthMaterial, U } from "./materials";
+import { POSES } from "./poses";
 import { Post } from "./post";
 import { Field, Network, Star, Trail } from "./setpieces";
 import { disposeTextures, setFonts, tifo } from "./textures";
@@ -27,6 +30,7 @@ type Options = {
   low: boolean;
   onFrame: (f: Frame) => void;
   onHit: (e: HitEvent) => void;
+  onDuel: (s: DuelState, event: string) => void;
 };
 
 const EVENTS: [number, HitEvent][] = [
@@ -48,9 +52,9 @@ export class Bout {
   private post = new Post();
   private arena: Arena;
   private crowd: Crowd;
-  private panos = new Fencer("panos", { shadows: true });
-  private bug = new Fencer("bug", { shadows: true });
-  private ref = new Fencer("referee");
+  private panos = new Fencer("panos", { shadows: true, mirror: true });
+  private bug = new Fencer("bug", { shadows: true, mirror: true });
+  private ref = new Fencer("referee", { shadows: true });
   private ghosts: { f: Fencer; back: number }[] = [];
   private shatter = new Shatter();
   private confetti: Confetti;
@@ -58,8 +62,13 @@ export class Bout {
   private net: Network;
   private trailP = new Trail("#3cff7a");
   private trailB = new Trail("#ff3b4e");
+  private courtside = new Courtside();
+  private duel: Duel | null = null;
   private star = new Star("#ffc94a", "#ffffff", 100);
   private starR = new Star("#ff3b4e", "#ffe0e4", 102);
+  private sun = new THREE.OrthographicCamera(-7.5, 7.5, 3.75, -3.75, 1, 30);
+  private sunMap = new THREE.WebGLRenderTarget(2048, 1024, { depthTexture: new THREE.DepthTexture(2048, 1024, THREE.UnsignedIntType), minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter });
+  private sunMat = depthMaterial();
   private raf = 0;
   private last = 0;
   private time = 0;
@@ -96,9 +105,12 @@ export class Bout {
       this.ghosts.push({ f, back });
     }
     this.scene.add(
-      this.arena.group, this.crowd.group, this.panos.group, this.bug.group, this.ref.group, this.shatter.mesh, this.confetti.mesh,
+      this.arena.group, this.crowd.group, this.courtside.group, this.panos.group, this.bug.group, this.ref.group, this.shatter.mesh, this.confetti.mesh,
       this.field.group, this.net.group, this.trailP.mesh, this.trailB.mesh, this.star.group, this.starR.group, ...this.ghosts.map((g) => g.f.group),
     );
+    this.arena.podium.traverse((q) => q.layers.enable(CAST));
+    this.sun.layers.set(CAST);
+    U.uShMap.value = this.sunMap.depthTexture;
     this.crowd.uniforms.uTifoA.value = tifo("kotsovolos");
     this.crowd.uniforms.uTifoB.value = tifo("logicea");
   }
@@ -151,6 +163,30 @@ export class Bout {
     this.cheer = Math.max(this.cheer, 0.5);
   }
 
+  /** Hand the last touch to the visitor. */
+  startDuel() {
+    this.T = this.target = 88.6;
+    this.duel = new Duel((s, event) => {
+      if (event === "parry" || event === "touch") {
+        this.shake = event === "parry" ? 0.55 : 0.9;
+        this.impact = event === "parry" ? 0.6 : 0.35;
+        this.cheer = Math.max(this.cheer, 0.45);
+        this.o.onHit(event === "parry" ? "parry" : "bug");
+      }
+      if (event === "won") {
+        this.duel = null;
+        this.T = this.target = 90.29;
+      }
+      this.o.onDuel(s, event);
+    });
+  }
+  stopDuel() {
+    this.duel = null;
+  }
+  parry(line: Line) {
+    this.duel?.parry(line);
+  }
+
   tick(dt: number) {
     const before = this.T;
     this.time += this.o.reduced ? 0 : dt;
@@ -159,6 +195,7 @@ export class Bout {
       this.T = this.target;
       this.fade = 0;
     }
+    this.duel?.step(dt);
     this.fade = Math.min(1, this.fade + dt * 3.2);
     if (this.o.reduced) this.T = this.target;
     else this.T += (this.target - this.T) * (1 - Math.exp(-dt * 9));
@@ -185,6 +222,13 @@ export class Bout {
 
   private place(T: number) {
     const p = panosAt(T), b = bugAt(T);
+    if (this.duel) {
+      const d = this.duel.pose();
+      p.pose = d.p; p.x = DUEL_X;
+      b.pose = d.b; b.x = d.bx;
+    }
+    // it stands a little shorter than a person
+    b.pose = { ...b.pose, py: b.pose.py - 0.07 * Math.min(1, b.pose.py) };
     const lift = ss(100.2, 100.9, T) * 1.2; // onto the top step
     const P = { x: p.x, y: lift, z: 0, yaw: 0 };
     const front = ss(99, 100.4, T);
@@ -196,17 +240,58 @@ export class Bout {
     return { p: p.pose, b: b.pose, P, B, aimP, aimB };
   }
 
+  /** Whip of a blade: how far the point trails behind the hand. */
+  private lag(f: Fencer, at: (t: number) => { p: Parameters<Fencer["tipAt"]>[0]; at: Parameters<Fencer["tipAt"]>[1]; aim: Target }, T: number) {
+    const a = new THREE.Vector3(), b = new THREE.Vector3(), x = new THREE.Vector3();
+    const q0 = at(T - 0.05), q1 = at(T + 0.02);
+    f.tipAt(q0.p, q0.at, q0.aim, a, x);
+    f.tipAt(q1.p, q1.at, q1.aim, b, x);
+    return b.sub(a).multiplyScalar(-0.16).clampLength(0, 0.2);
+  }
+
+  /** The Bug's face and jelly: startled when hit, squashed and wobbling after every jolt. */
+  private mood(T: number): Acting {
+    let shock = 0, squash = 0;
+    for (const h of [HITS.t1, HITS.t2, HITS.t3, HITS.t4, HITS.t5]) {
+      const long = h === HITS.t1 ? 7.6 : h === HITS.t3 ? 14.4 : h === HITS.t5 ? 1 : 11;
+      shock = Math.max(shock, bump(h - 0.25, h - 0.02, h + long, h + long + 0.8, T));
+    }
+    for (const h of [8, HITS.t1, HITS.b1, 29.4, HITS.t2, HITS.b2, HITS.t3, HITS.b3, HITS.t4, HITS.b4, 90.3, HITS.t5]) {
+      const t = T - h;
+      if (t > 0 && t < 2) squash += Math.sin(t * 17) * Math.exp(-t * 3.4) * 0.17;
+    }
+    return { shock, squash: squash + Math.sin(this.time * 5.2 + 1.3) * 0.012, wings: Math.max(shock * 0.6, bump(82, 84, 90, 91, T) * 0.4) };
+  }
+
+  /** 0 to 1 with a bounce: the Bug's return on the second step. */
+  private back(T: number) {
+    const t = clamp((T - 101.2) / 0.8);
+    return t <= 0 ? 0 : 1 + Math.pow(2, -9 * t) * Math.sin((t * 9 - 0.75) * 2.09) * (t < 1 ? 1 : 0);
+  }
+
   render(speed = 0) {
     const { T, time } = this;
     const s = this.place(T);
     const mood = moodAt(T);
 
     // ---- people
-    const kit = bump(16, 18, 21, 22.4, T);
-    this.panos.update(s.p, s.P, s.aimP, time, kit);
+    const explode = bump(16, 18, 21, 22.4, T);
+    this.panos.update(s.p, s.P, s.aimP, time, {
+      explode, grin: T > 96, lag: this.lag(this.panos, (t) => { const q = this.place(t); return { p: q.p, at: q.P, aim: q.aimP }; }, T),
+    });
     const gone = T >= HITS.t5 + 0.16;
     this.bug.group.visible = !gone;
-    if (!gone) this.bug.update(s.b, s.B, s.aimB, time);
+    // it comes back for the ceremony, a size smaller and just as happy
+    const back = this.back(T);
+    if (back > 0) {
+      this.bug.group.visible = true;
+      this.bug.group.scale.setScalar(0.62 * back);
+      this.bug.update(POSES.cheer, { x: s.P.x - 1.55, y: 0.7, z: 0, yaw: -1.3 }, null, time, { squash: Math.sin(time * 7) * 0.05, wings: 0.8 });
+    } else this.bug.group.scale.setScalar(1);
+    if (!gone)
+      this.bug.update(s.b, s.B, s.aimB, time, {
+        ...this.mood(T), lag: this.lag(this.bug, (t) => { const q = this.place(t); return { p: q.b, at: q.B, aim: q.aimB }; }, T),
+      });
     this.shatter.update((T - HITS.t5 - 0.16) * 0.62, new THREE.Vector3(s.B.x + 0.1, 0, 0));
     this.ref.update(refAt(T).pose, { x: 0, y: -0.34, z: REFZ, yaw: -Math.PI / 2 }, null, time);
     const study = bump(53, 54.2, 57.2, 58, T);
@@ -220,14 +305,14 @@ export class Bout {
 
     // ---- steel
     const near = (h: number, a: number, b: number) => bump(h - a, h - a * 0.4, h + b * 0.5, h + b, T);
-    const tp = Math.max(near(HITS.t1, 0.7, 5), near(HITS.t2, 0.7, 3), near(HITS.t3, 0.7, 13), near(HITS.t4, 0.8, 5), near(HITS.t5, 0.7, 1.4));
-    const tb = Math.max(near(HITS.b1, 0.6, 0.8), near(HITS.b2, 0.6, 0.8), near(HITS.t3, 0.7, 13), near(HITS.b3, 0.6, 0.8), near(HITS.b4, 0.6, 0.8), near(29.4, 0.6, 0.6), near(90.3, 0.6, 0.8));
+    const tp = Math.max(near(HITS.t1, 0.7, 1.6), near(HITS.t2, 0.7, 1.4), near(HITS.t3, 0.7, 2), near(HITS.t4, 0.8, 2), near(HITS.t5, 0.7, 1.4));
+    const tb = Math.max(near(HITS.b1, 0.6, 0.8), near(HITS.b2, 0.6, 0.8), near(HITS.t3, 0.7, 2), near(HITS.b3, 0.6, 0.8), near(HITS.b4, 0.6, 0.8), near(29.4, 0.6, 0.6), near(90.3, 0.6, 0.8));
     // during a freeze the trail stays where the cut left it
     const hold = (t: number) => {
       for (const h of [HITS.t1, HITS.t2, HITS.t3, HITS.t4]) if (t > h && t < h + 14) return h;
       return t;
     };
-    const step = 0.028;
+    const step = 0.014;
     this.trailP.update(this.o.reduced ? 0 : tp, (k, tip, base) => {
       const q = this.place(hold(T) - k * step);
       this.panos.tipAt(q.p, q.P, q.aimP, tip, base);
@@ -257,13 +342,15 @@ export class Bout {
     this.arena.cube.visible = T > 3 && (T < 70.8 || T > 80);
     this.arena.banners.visible = T > 62;
     this.arena.cube.position.y = 8.4 + 7 * Math.max(bump(31, 32.6, 40.6, 42, T), bump(58, 60, 62.4, 63.6, T), ss(97, 101, T));
-    cu0.uBase.value.setScalar(lerp(0.5, 1, ss(2.6, 6, T)));
+    cu0.uBase.value.setScalar(lerp(1.05, 1, ss(2.6, 6, T)));
 
     // ---- crowd
     const cu = this.crowd.uniforms;
     const quiet = 1 - bump(83, 84.4, 91.4, 92, T);
     cu.uExcite.value = clamp((0.16 + this.cheer * 0.85) * quiet + 0.55 * bump(4, 7, 9, 11, T) + ss(HITS.t5, HITS.t5 + 0.5, T) * 0.75);
     const wv = this.waveT >= 0 ? this.waveT : -1;
+    cu.uPhones.value.set(0.35 + 0.65 * bump(82, 85, 91.4, 92, T) + 0.4 * ss(94, 97, T), 0.25 + this.cheer * 2.4 + ss(HITS.t5, HITS.t5 + 0.4, T) * 2);
+    this.courtside.update(time, this.o.reduced ? 0 : clamp(this.cheer * 1.3 + bump(99, 101, 104, 106, T) * 0.7), this.cam);
     cu.uWave.value.set(wv * 1.5 - 2.4, wv >= 0 ? ss(0, 0.5, wv) * (1 - ss(5, 6.5, wv)) : 0);
     const work = bump(31, 32.8, 40.4, 41.8, T);
     const party = bump(HITS.t5 + 3.4, 98, 999, 1000, T);
@@ -283,10 +370,11 @@ export class Bout {
     U.uShade.value.set(mood.shade);
     U.uRimCol.value.set(mood.rim);
     U.uFog.value.set(mood.fog);
-    // the key light keeps its angle to the lens, so faces and jackets always model well
-    const az = Math.atan2(this.cam.position.z, this.cam.position.x) - 0.75;
-    U.uKey.value.set(Math.cos(az) * 0.62, 0.7, Math.sin(az) * 0.62).normalize();
-    U.uRimDir.value.set(-Math.cos(az + 0.4), 0.35, -Math.sin(az + 0.4)).normalize();
+    // the key hangs over the camera's side of the piste, and moves across only when the camera does
+    const side = ss(-1.4, 0.3, this.cam.position.z) * 2 - 1;
+    U.uKey.value.set(0.5 * side, 0.74, 0.5 * side + 0.06).normalize();
+    U.uRimDir.value.set(-0.45 * side, 0.4, -0.8 * side).normalize();
+    U.uCam.value.copy(this.cam.position);
     U.uSpot.value.set(0, 0, mood.radius, mood.spot);
     this.r.setClearColor(new THREE.Color(mood.fog), 0);
     const lamp = lampAt(T);
@@ -297,8 +385,24 @@ export class Bout {
       sweep: this.o.reduced ? 0 : 0.25 + this.cheer * 0.6 + bump(92, 93, 98, 100, T) * 0.8, focus: bump(83, 84.4, 91.4, 92, T),
     });
 
+    // ---- cast shadows
+    const mid = podium ? s.P.x : (s.P.x + s.B.x) / 2;
+    this.sun.position.copy(U.uKey.value).multiplyScalar(14).add(new THREE.Vector3(mid, 0.7, -0.6));
+    this.sun.lookAt(mid, 0.7, -0.6);
+    this.sun.updateMatrixWorld();
+    U.uShMat.value.multiplyMatrices(this.sun.projectionMatrix, this.sun.matrixWorldInverse);
+    this.scene.overrideMaterial = this.sunMat;
+    this.r.setRenderTarget(this.sunMap);
+    this.r.render(this.scene, this.sun);
+    this.scene.overrideMaterial = null;
+
     // ---- picture
     const u = this.post.u;
+    // keep the fencers sharp, let the stands go soft, unless the stands are the subject
+    const eye = this.cam.position;
+    const reach = Math.max(eye.distanceTo(this.panos.pelvis), gone ? 0 : eye.distanceTo(this.bug.pelvis)) + 1.6;
+    u.uFocusZ.value.set(reach, reach * 1.6 + 7);
+    u.uDof.value = 1 - Math.max(bump(30.8, 32, 40.8, 41.8, T), bump(58, 59.6, 62.6, 63.6, T), bump(70.4, 71.6, 79, 80.2, T), 1 - ss(3, 7, T), ss(103, 104.6, T) * 0.6);
     const intro = 1 - ss(3.2, 5.6, T);
     const k = Math.max(intro, this.retroK);
     const cell = Math.max(1, Math.round(this.dpr * 1.35));
@@ -331,6 +435,16 @@ export class Bout {
 
   private camera(T: number) {
     const c = camAt(T);
+    if (this.duel) {
+      // over his shoulder
+      const k = ss(0, 0.9, this.duel.age);
+      const to = { p: [-3.62, 1.74, 0.98], l: [0.2, 1.24, -0.16] };
+      for (const i of [0, 1, 2]) {
+        c.p[i] = lerp(c.p[i], to.p[i], k);
+        c.l[i] = lerp(c.l[i], to.l[i], k);
+      }
+      c.f = lerp(c.f, 40, k);
+    }
     const aspect = this.w / this.h;
     const tall = clamp((1.25 - aspect) / 0.75);
     const p = new THREE.Vector3(...c.p);
@@ -350,7 +464,7 @@ export class Bout {
     this.cam.position.copy(p);
     this.cam.up.set(Math.sin(c.r), Math.cos(c.r), 0);
     this.cam.lookAt(l);
-    const half = Math.tan((c.f * Math.PI) / 360) * Math.max(1, Math.pow(1.55 / aspect, 0.72)) * (1 + 0.42 * tall * bump(82, 84, 88, 89.4, T));
+    const half = Math.tan((c.f * Math.PI) / 360) * Math.max(1, Math.pow(1.55 / aspect, 0.72)) * (1 + 0.58 * tall * (this.duel ? 0 : bump(82, 84, 88, 89.4, T)));
     this.cam.fov = Math.min(98, (Math.atan(half) * 360) / Math.PI);
     this.cam.aspect = aspect;
     // the title view stands inside the near stand: clip it away
@@ -358,7 +472,7 @@ export class Bout {
     this.cam.updateProjectionMatrix();
     const m = this.cam.projectionMatrix;
     m.elements[8] -= c.sx * (1 - tall) * clamp((aspect - 0.9) / 0.6);
-    m.elements[9] -= c.sy + tall * 0.3 * ss(2.6, 8, T) + tall * 0.12;
+    m.elements[9] -= c.sy + tall * 0.3 * ss(13.4, 16, T) + tall * 0.08;
     this.cam.projectionMatrixInverse.copy(m).invert();
     this.cam.updateMatrixWorld();
   }
@@ -375,6 +489,8 @@ export class Bout {
       }
     });
     this.post.dispose();
+    this.sunMap.dispose();
+    this.sunMat.dispose();
     disposeTextures();
     this.r.dispose();
   }

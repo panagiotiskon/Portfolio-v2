@@ -30,9 +30,11 @@ Next.js 16 (App Router), React 19, Tailwind CSS v4 via `@tailwindcss/turbopack`.
 
 - `src/lib/bout/timeline.ts` is the script: fencer tracks, camera keys, moods, card windows, all functions of one number **T** (seconds, 0 to `END`). To change choreography or pacing, edit keys here.
 - `engine.ts` owns the renderer and chases `target` T. `HITS` crossings fire sound, shake and the impact frame. A jump of more than 7 s is a cut.
-- `fencer.ts` is the rig (IK, CPU-lofted limbs) and the characters; `poses.ts` the pose library (fencer faces +x, weapon side is +z); `crowd.ts` the spectators and card stunts; `arena.ts` the hall; `setpieces.ts` the project scenes.
-- `materials.ts` / `post.ts`: every opaque material writes colour plus an id/normal target; `post.ts` draws ink lines, bloom and the 8-bit mode from them. Object ids decide where outlines appear. Colour management is off: hex values are display values.
-- `components/bout/useBout.ts` maps page scroll to T, runs the "next" button and the parry. `bout.css` holds the styles.
+- `fencer.ts` is the rig (IK, CPU-lofted limbs) and the characters; `poses.ts` the pose library (fencer faces +x, weapon side is +z); `crowd.ts` the spectators, phones and card stunts; `courtside.ts` photographers, crews, coaches and flags; `arena.ts` the hall; `setpieces.ts` the project scenes.
+- The Bug is a friendly gummy ladybird: two arms, two legs, big eyes, sweatband. Keep it that way; no insect legs, mandibles or brown shell. It must never look like a cockroach.
+- `duel.ts` is the last touch as a game (three attacks, three parries). While it runs, T waits at 88.6 and its poses replace the timeline's; winning hands over at T 90.29. `tempo()` in `timeline.ts` is the slow motion of the "next" button. A camera key with `cut` is a hard cut.
+- `materials.ts` / `post.ts`: every opaque material writes colour plus an id/normal target; `post.ts` draws ink lines, depth of field, bloom and the 8-bit mode from them. Meshes on layer `CAST` go into the key light's shadow map. Object ids decide where outlines appear. Colour management is off: hex values are display values.
+- `components/bout/useBout.ts` maps page scroll to T, runs the "next" button and starts the duel. `bout.css` holds the styles.
 - Captions live in `BOUT` in `content.ts`. Reduced motion shows still frames at `BEATS`. If WebGL fails, the match report stands alone.
 - In dev (or with `#debug`) `window.__bout` exposes the engine: set `T` and `target`, then call `render()`.
 

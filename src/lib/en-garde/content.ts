@@ -37,7 +37,7 @@ export const BOUT = {
   ],
   belle: {
     title: "4–4. Next touch wins.",
-    body: "The Bug will come at your head. Parry when the rings meet.",
+    body: "The Bug gets three attacks. Parry each one where it lands, and his riposte does the rest.",
   },
 };
 

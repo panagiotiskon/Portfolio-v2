@@ -94,6 +94,8 @@ export class Crowd {
     /** x: which of A or B (sweeps), y: cards raised, z: network glow */
     uTifo: { value: new THREE.Vector3(0, 0, 0) },
     uBase: { value: new THREE.Color("#ffffff") },
+    /** x: share of raised phones, y: rate of camera flashes */
+    uPhones: { value: new THREE.Vector2(0.5, 0.5) },
   };
 
   constructor(density: number) {
@@ -104,8 +106,8 @@ export class Crowd {
       uniforms: this.uniforms,
       vertexShader: /* glsl */ `
         in float aPart; in vec4 aPos; in vec4 aRnd; in vec3 aCloth; in vec3 aTifo;
-        uniform float uTime; uniform float uExcite; uniform vec2 uWave; uniform vec3 uTifo; uniform sampler2D uTifoA; uniform sampler2D uTifoB;
-        out vec3 vCol; out vec3 vN; out vec3 vNv; out vec3 vW; out vec3 vView; flat out float vId; out float vGlow;
+        uniform float uTime; uniform float uExcite; uniform vec2 uWave; uniform vec3 uTifo; uniform sampler2D uTifoA; uniform sampler2D uTifoB; uniform vec2 uPhones;
+        out vec3 vLoc; out vec3 vCol; out vec3 vN; out vec3 vNv; out vec3 vW; out vec3 vView; flat out float vId; out float vGlow;
         mat2 rot(float a){ float c = cos(a), s = sin(a); return mat2(c, s, -s, c); }
         void main(){
           vec3 p = position, n = normal; float r = aRnd.x;
@@ -117,7 +119,7 @@ export class Crowd {
           float hold = uTifo.y * step(.5, aTifo.z);
           float sweep = smoothstep(0., .12, uTifo.y * 1.25 - aTifo.x * .9 - r * .2) * step(.5, aTifo.z);
           float hop = abs(sin(uTime * (3.2 + 1.6 * r) + r * 40.)) * keen * .16 + wv * .2 + sin(uTime * 1.6 + r * 60.) * .008;
-          vCol = aCloth; vGlow = 0.;
+          vCol = aCloth; vGlow = 0.; vLoc = aPart > .5 && aPart < 1.5 ? position - vec3(0., .88, .01) : vec3(9.);
           if (aPart > .5 && aPart < 1.5) vCol = mix(vec3(.96, .76, .6), vec3(.5, .32, .24), aRnd.y);
           if (aPart > 1.5 && aPart < 2.5) vCol = mix(vec3(.12, .09, .13), aRnd.z > .82 ? vec3(.85, .62, .3) : vec3(.33, .2, .17), step(.45, aRnd.z));
           if (aPart > 2.5 && aPart < 4.5) {
@@ -135,6 +137,14 @@ export class Crowd {
             float turn = abs(cos(flip * 3.14159));
             p.x *= turn; p *= sweep; p += vec3(0., .8 + .28 * sweep, .24); n = vec3(0., .25, 1.);
             vGlow = .16;
+            if (hold < .01) {
+              // no stunt running: the same quad is a phone light, or for a blink a flash
+              float slot = floor(uTime * 3. + aRnd.w * 17.);
+              float fl = step(1. - .006 * uPhones.y, fract(sin(slot * 12.9 + r * 4371.3) * 43758.5)) * (1. - fract(uTime * 3. + aRnd.w * 17.));
+              float ph = step(1. - .16 * uPhones.x, aRnd.w);
+              p = position * (ph * .13 + fl * .55) + vec3(.2, 1.22 + .03 * sin(uTime * 1.3 + r * 50.), .22);
+              vCol = mix(vec3(.86, .92, 1.), vec3(1., .86, .62), step(.6, r)); vGlow = .5;
+            }
           }
           p.xz *= 1. + .12 * r; p.y *= .94 + .16 * aRnd.w; p.y += hop * (1. - hold * .8);
           float c = cos(aPos.w), s = sin(aPos.w);
@@ -147,7 +157,7 @@ export class Crowd {
         }`,
       fragmentShader: /* glsl */ `
         precision highp float; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1;
-        in vec3 vCol; in vec3 vN; in vec3 vNv; in vec3 vW; in vec3 vView; flat in float vId; in float vGlow; uniform vec3 uBase;
+        in vec3 vCol; in vec3 vLoc; in vec3 vN; in vec3 vNv; in vec3 vW; in vec3 vView; flat in float vId; in float vGlow; uniform vec3 uBase; uniform float uExcite;
         ${LIGHT}
         void main(){
           float d = bayer4(gl_FragCoord.xy / uCell) - .47;
@@ -156,12 +166,22 @@ export class Crowd {
           float k = smoothstep(-.03, .03, dot(n, toward) - .25 + d * .5);
           // stands fall off into the dark towards the roof
           float h = clamp(1.15 - vW.y * .035 + d * .1, .3, 1.);
-          vec3 c = vCol * uBase * mix(uShade * .75, vec3(1.), k) * mix(uHouse, vec3(1.), .16) * h * 1.2;
+          // a face: two eyes, brows and an open mouth when the place is loud
+          vec3 col = vCol;
+          vec2 f = vec2(abs(vLoc.x), vLoc.y);
+          if (vLoc.z > .05) {
+            col = mix(col, vec3(.06, .04, .1), step(length((f - vec2(.043, .016)) * vec2(1., .8)), .017));
+            col = mix(col, vec3(.35, .06, .1), step(length((f - vec2(0., -.05)) * vec2(.8, 1.)), .012 + .02 * uExcite));
+          }
+          // clothes go quiet under house light so the piste keeps the colour
+          float g = dot(col, vec3(.3, .55, .15));
+          col = mix(mix(vec3(g), uHouse * 1.5, .3), col, .46 + .2 * uExcite);
+          vec3 c = col * uBase * mix(uShade * .75, vec3(1.), k) * mix(uHouse, vec3(1.), .14) * h * 1.05;
           float rim = smoothstep(0., .06, 1. - abs(dot(nv, v)) - .55 + d * .2) * smoothstep(.0, .5, n.y + .15);
           c = mix(c, uRimCol, rim * .42 * h);
           c = mix(c, uFog, smoothstep(14., 52., length(vView)) * .6);
-          c = mix(c, vCol, vGlow * 4. * step(.01, vGlow));
-          o0 = vec4(c, vGlow * .5);
+          c = mix(c, vCol, min(1., vGlow * 4.));
+          o0 = vec4(c, vGlow * vGlow * 2.4);
           o1 = vec4(vId, nv.xy * .5 + .5, vId > .96 ? .25 : .8);
         }`,
     });

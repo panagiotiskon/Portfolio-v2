@@ -19,11 +19,16 @@ export class Post {
   private a: THREE.WebGLRenderTarget;
   private b: THREE.WebGLRenderTarget;
   private ldr: THREE.WebGLRenderTarget;
+  /** The picture out of focus, at a quarter size. */
+  private soft: THREE.WebGLRenderTarget;
+  private softB: THREE.WebGLRenderTarget;
   private quad = new THREE.Mesh(new THREE.PlaneGeometry(2, 2));
   private scene = new THREE.Scene();
   private cam = new THREE.Camera();
   private bright: THREE.ShaderMaterial;
   private blur: THREE.ShaderMaterial;
+  private far: THREE.ShaderMaterial;
+  private disc: THREE.ShaderMaterial;
   private comp: THREE.ShaderMaterial;
   private fxaa: THREE.ShaderMaterial;
 
@@ -39,6 +44,8 @@ export class Post {
     this.a = new THREE.WebGLRenderTarget(1, 1, small);
     this.b = new THREE.WebGLRenderTarget(1, 1, small);
     this.ldr = new THREE.WebGLRenderTarget(1, 1, small);
+    this.soft = new THREE.WebGLRenderTarget(1, 1, small);
+    this.softB = new THREE.WebGLRenderTarget(1, 1, small);
 
     this.bright = pass(
       `uniform sampler2D uC; uniform vec2 uPx;
@@ -47,6 +54,25 @@ export class Post {
            vec4 t = texture(uC, vUv + vec2(x, y) * uPx); s += t.rgb * t.a; }
          o = vec4(s * .25, 1.); }`,
       { uC: { value: this.gbuf.textures[0] }, uPx: { value: new THREE.Vector2() } },
+    );
+    // colour for the blur, leaving out whatever is in focus so it does not bleed into the background
+    this.far = pass(
+      `uniform sampler2D uC; uniform sampler2D uZ; uniform vec2 uPx; uniform vec2 uNF; uniform vec2 uFocusZ;
+       float lin(float d){ float z = d * 2. - 1.; return 2. * uNF.x * uNF.y / (uNF.y + uNF.x - z * (uNF.y - uNF.x)); }
+       void main(){ vec4 s = vec4(0.);
+         for (int x = -1; x <= 1; x += 2) for (int y = -1; y <= 1; y += 2) {
+           vec2 q = vUv + vec2(x, y) * uPx; vec4 t = texture(uC, q);
+           float w = .004 + smoothstep(uFocusZ.x, uFocusZ.y, lin(texture(uZ, q).r)); s += vec4(t.rgb * (1. + t.a * .8), 1.) * w; }
+         o = vec4(s.rgb / s.a, s.a * .25); }`,
+      { uC: { value: this.gbuf.textures[0] }, uZ: { value: depthTexture }, uPx: { value: new THREE.Vector2() }, uNF: { value: new THREE.Vector2() }, uFocusZ: { value: new THREE.Vector2(20, 40) } },
+    );
+    this.disc = pass(
+      `uniform sampler2D uC; uniform vec2 uD; void main(){
+         vec4 s = vec4(0.); float r = .5;
+         for (int i = 0; i < 30; i++) { float a = float(i) * 2.39996; r += 1. / r * .5; vec4 t = texture(uC, vUv + vec2(cos(a), sin(a)) * (r - .5) * uD);
+           float w = t.a * (.35 + 2.2 * pow(max(t.r, max(t.g, t.b)), 4.)); s += vec4(t.rgb, 1.) * (w + .001); }
+         o = vec4(s.rgb / s.a, 1.); }`,
+      { uC: { value: null }, uD: { value: new THREE.Vector2() } },
     );
     this.blur = pass(
       `uniform sampler2D uC; uniform vec2 uD;
@@ -58,7 +84,7 @@ export class Post {
     );
     this.comp = pass(
       /* glsl */ `
-      uniform sampler2D uC; uniform sampler2D uI; uniform sampler2D uZ; uniform sampler2D uB;
+      uniform sampler2D uC; uniform sampler2D uI; uniform sampler2D uZ; uniform sampler2D uB; uniform sampler2D uS; uniform vec2 uFocusZ; uniform float uDof;
       uniform vec2 uRes; uniform vec2 uNF; uniform float uLineW; uniform float uPix; uniform float uRetro;
       uniform float uBloom; uniform float uImpact; uniform float uSpeed; uniform float uTime; uniform float uCell;
       uniform float uVig; uniform vec3 uFlash; uniform vec2 uFocus; uniform float uFade;
@@ -72,7 +98,7 @@ export class Post {
         vec3(.079,.353,.196), vec3(.235,1.,.478), vec3(1.,.788,.29), vec3(.541,.353,.07),
         vec3(1.,.231,.306), vec3(.48,.05,.12), vec3(.2,.36,.78), vec3(.83,.6,.47));
       vec3 retro(vec3 c, float b){
-        c = clamp(c * 1.12 + (b - .47) * .13, 0., 1.);
+        c = clamp(c * 1.3 + (b - .47) * .13, 0., 1.);
         float best = 9.; vec3 r = c;
         for (int i = 0; i < 16; i++) { vec3 q = c - PAL[i]; float e = dot(q * q, vec3(.35, .5, .3)) + .02 * dot(q, q); if (e < best) { best = e; r = PAL[i]; } }
         return r;
@@ -85,19 +111,25 @@ export class Post {
         vec4 id = texture(uI, uv);
         float z = lin(texture(uZ, uv).r);
         float w = uPix > 1.01 ? uPix : uLineW * clamp(7. / z, .55, 1.5);
-        float e = 0.; float lw = id.a;
+        float dofOn = uDof * (1. - uRetro);
+        float e = 0.;
         vec2 dirs[4] = vec2[4](vec2(1., 0.), vec2(-1., 0.), vec2(0., 1.), vec2(0., -1.));
         for (int i = 0; i < 4; i++) {
           vec2 q = uv + dirs[i] * w * px;
           vec4 n = texture(uI, q); float zn = lin(texture(uZ, q).r);
           float k = step(.004, abs(n.r - id.r));
-          k = max(k, smoothstep(.02, .05, abs(zn - z) / min(z, zn)) );
+          k = max(k, smoothstep(.02, .05, abs(zn - z) / min(z, zn)));
           k = max(k, smoothstep(.55, .8, length(n.gb - id.gb) * 1.6) * .85);
-          // the line belongs to whichever surface is in front
+          // the line belongs to whichever surface is in front, and goes soft with it
+          k *= 1. - smoothstep(.0, .5, smoothstep(uFocusZ.x, uFocusZ.y, min(z, zn)) * dofOn);
           e = max(e, k * (zn < z ? n.a : id.a));
         }
-        e *= 1. - smoothstep(26., 60., z) * .75;
-        vec3 col = mix(c.rgb, vec3(.043, .035, .1), e * (1. - uRetro * .55));
+        e *= 1. - smoothstep(22., 50., z) * .8;
+        float coc = smoothstep(uFocusZ.x, uFocusZ.y, z) * dofOn;
+        vec2 sp = 3.2 * px;
+        vec3 far = .25 * (texture(uS, vUv + vec2(sp.x, sp.y)).rgb + texture(uS, vUv + vec2(-sp.x, sp.y)).rgb + texture(uS, vUv + vec2(sp.x, -sp.y)).rgb + texture(uS, vUv - sp).rgb);
+        vec3 col = mix(c.rgb, far, smoothstep(.05, .6, coc));
+        col = mix(col, vec3(.043, .035, .1), e * (1. - uRetro * .55));
         vec3 bl = texture(uB, vUv).rgb;
         col += bl * uBloom * (1. - uRetro * .7);
 
@@ -131,6 +163,9 @@ export class Post {
         uI: { value: this.gbuf.textures[1] },
         uZ: { value: depthTexture },
         uB: { value: this.a.texture },
+        uS: { value: this.softB.texture },
+        uFocusZ: { value: new THREE.Vector2(20, 40) },
+        uDof: { value: 0 },
         uRes: { value: new THREE.Vector2() },
         uNF: { value: new THREE.Vector2() },
         uLineW: { value: 1.5 },
@@ -183,6 +218,9 @@ export class Post {
     const sh = Math.max(1, h >> 2);
     this.a.setSize(sw, sh);
     this.b.setSize(sw, sh);
+    this.soft.setSize(sw, sh);
+    this.softB.setSize(sw, sh);
+    this.far.uniforms.uPx.value.set(1 / w, 1 / h);
     this.u.uRes.value.set(w, h);
     this.fxaa.uniforms.uPx.value.set(1 / w, 1 / h);
     this.bright.uniforms.uPx.value.set(1 / w, 1 / h);
@@ -198,6 +236,15 @@ export class Post {
     r.setRenderTarget(this.gbuf);
     r.render(scene, cam);
     this.u.uNF.value.set(cam.near, cam.far);
+    if (this.u.uDof.value > 0.01) {
+      this.far.uniforms.uNF.value.set(cam.near, cam.far);
+      this.far.uniforms.uFocusZ.value.copy(this.u.uFocusZ.value);
+      this.draw(r, this.far, this.soft);
+      this.disc.uniforms.uC.value = this.soft.texture;
+      const k = (0.98 * this.soft.height) / 225;
+      this.disc.uniforms.uD.value.set(k / this.soft.width, k / this.soft.height);
+      this.draw(r, this.disc, this.softB);
+    }
     this.draw(r, this.bright, this.a);
     const d = this.blur.uniforms;
     for (const s of [1, 2.6]) {
@@ -214,8 +261,8 @@ export class Post {
   }
 
   dispose() {
-    [this.gbuf, this.a, this.b, this.ldr].forEach((t) => t.dispose());
-    [this.bright, this.blur, this.comp, this.fxaa].forEach((m) => m.dispose());
+    [this.gbuf, this.a, this.b, this.ldr, this.soft, this.softB].forEach((t) => t.dispose());
+    [this.bright, this.far, this.disc, this.blur, this.comp, this.fxaa].forEach((m) => m.dispose());
     this.quad.geometry.dispose();
   }
 }

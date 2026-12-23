@@ -20,6 +20,8 @@ export class Loft {
     readonly seg: number,
     colors?: THREE.Color[],
     colorAt?: (ring: number, u: number) => THREE.Color,
+    /** Texture height of each ring, so print does not stretch with the ring spacing. */
+    vs?: number[],
   ) {
     const n = rings * (seg + 1);
     this.pos = new Float32Array(n * 3);
@@ -31,7 +33,7 @@ export class Loft {
       for (let j = 0; j <= seg; j++) {
         const k = i * (seg + 1) + j;
         uv[k * 2] = j / seg;
-        uv[k * 2 + 1] = i / (rings - 1);
+        uv[k * 2 + 1] = vs ? vs[i] : i / (rings - 1);
         const c = colorAt ? colorAt(i, j / seg) : (colors?.[i] ?? new THREE.Color(1, 1, 1));
         col.set([c.r, c.g, c.b], k * 3);
         if (i < rings - 1 && j < seg) {
@@ -134,4 +136,56 @@ export function reach(
   if (p.lengthSq() < 1e-5) p.set(0, 1, 0).addScaledVector(d, -d.y);
   p.normalize();
   mid.copy(a).addScaledVector(d, x).addScaledVector(p, h);
+}
+
+/** Joins simple geometries into one mesh. */
+export function merge(parts: THREE.BufferGeometry[]) {
+  const pos: number[] = [], nor: number[] = [], uv: number[] = [], col: number[] = [], idx: number[] = [];
+  for (const p of parts) {
+    const o = pos.length / 3;
+    const n = p.attributes.position.count;
+    pos.push(...p.attributes.position.array);
+    nor.push(...p.attributes.normal.array);
+    uv.push(...(p.attributes.uv?.array ?? new Float32Array(n * 2)));
+    if (p.attributes.color) col.push(...p.attributes.color.array);
+    const ix = p.index ? Array.from(p.index.array) : Array.from({ length: n }, (_, i) => i);
+    idx.push(...ix.map((i) => i + o));
+    p.dispose();
+  }
+  const g = new THREE.BufferGeometry();
+  g.setAttribute("position", new THREE.Float32BufferAttribute(pos, 3));
+  g.setAttribute("normal", new THREE.Float32BufferAttribute(nor, 3));
+  g.setAttribute("uv", new THREE.Float32BufferAttribute(uv, 2));
+  if (col.length === pos.length) g.setAttribute("color", new THREE.Float32BufferAttribute(col, 3));
+  g.setIndex(idx);
+  return g;
+}
+/** Paints a whole geometry one colour, for merging. */
+export function paint(g: THREE.BufferGeometry, hex: string) {
+  const c = new THREE.Color(hex);
+  const n = g.attributes.position.count;
+  g.setAttribute("color", new THREE.Float32BufferAttribute(Array.from({ length: n * 3 }, (_, i) => [c.r, c.g, c.b][i % 3]), 3));
+  return g;
+}
+
+/** A thin rod through points that may bend: blades and cables. */
+export class Rod {
+  readonly loft: Loft;
+  constructor(readonly n: number, private radius: (t: number) => number, seg = 6) {
+    this.loft = new Loft(n, seg);
+  }
+  update(at: (t: number, out: THREE.Vector3) => void) {
+    const p = new THREE.Vector3(), a = new THREE.Vector3(), b = new THREE.Vector3(), x = new THREE.Vector3(), z = new THREE.Vector3();
+    for (let i = 0; i < this.n; i++) {
+      const t = i / (this.n - 1);
+      at(t, p);
+      at(Math.max(0, t - 0.02), a);
+      at(Math.min(1, t + 0.02), b);
+      b.sub(a).normalize();
+      x.set(0.31, 0.2, 0.93).cross(b).normalize();
+      z.crossVectors(b, x);
+      this.loft.set(i, { c: p, x, z, rx: this.radius(t), rz: this.radius(t) });
+    }
+    this.loft.done();
+  }
 }
