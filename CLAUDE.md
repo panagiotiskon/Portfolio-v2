@@ -24,9 +24,21 @@ Next.js 16 (App Router), React 19, Tailwind CSS v4 via `@tailwindcss/turbopack`.
 
 `NEXT_PUBLIC_SITE_URL` sets canonical URLs, sitemap, robots and OG. It falls back to `VERCEL_PROJECT_PRODUCTION_URL`, then to localhost (`src/lib/site.ts`).
 
-## Architecture
+## The 3D bout (`/`)
 
-The whole site is one scroll-driven pixel-art fencing bout ("FENCE_THE_BUG.EXE"). `src/app/page.tsx` renders `<EnGarde />` plus Person JSON-LD. Each scroll beat the fencer lunges at a target, and each hit reveals the next portfolio card.
+`src/app/page.tsx` renders `<BoutStage>` (client) around `<MatchReport>` (server HTML with all content in full).
+
+- `src/lib/bout/timeline.ts` is the script: fencer tracks, camera keys, moods, card windows, all functions of one number **T** (seconds, 0 to `END`). To change choreography or pacing, edit keys here.
+- `engine.ts` owns the renderer and chases `target` T. `HITS` crossings fire sound, shake and the impact frame. A jump of more than 7 s is a cut.
+- `fencer.ts` is the rig (IK, CPU-lofted limbs) and the characters; `poses.ts` the pose library (fencer faces +x, weapon side is +z); `crowd.ts` the spectators and card stunts; `arena.ts` the hall; `setpieces.ts` the project scenes.
+- `materials.ts` / `post.ts`: every opaque material writes colour plus an id/normal target; `post.ts` draws ink lines, bloom and the 8-bit mode from them. Object ids decide where outlines appear. Colour management is off: hex values are display values.
+- `components/bout/useBout.ts` maps page scroll to T, runs the "next" button and the parry. `bout.css` holds the styles.
+- Captions live in `BOUT` in `content.ts`. Reduced motion shows still frames at `BEATS`. If WebGL fails, the match report stands alone.
+- In dev (or with `#debug`) `window.__bout` exposes the engine: set `T` and `target`, then call `render()`.
+
+## Architecture of the 8-bit original (`/classic`)
+
+The original site is one scroll-driven pixel-art fencing bout ("FENCE_THE_BUG.EXE"). `src/app/classic/page.tsx` renders `<EnGarde />`. Each scroll beat the fencer lunges at a target, and each hit reveals the next portfolio card.
 
 Two layers:
 

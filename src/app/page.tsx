@@ -1,4 +1,5 @@
-import EnGarde from "@/components/en-garde/EnGarde";
+import BoutStage from "@/components/bout/BoutStage";
+import { MatchReport } from "@/components/bout/MatchReport";
 import { SITE, SITE_URL } from "@/lib/site";
 
 const personLd = {
@@ -21,7 +22,9 @@ export default function Home() {
         // Escape "<" so content can never close the script tag.
         dangerouslySetInnerHTML={{ __html: JSON.stringify(personLd).replace(/</g, "\\u003c") }}
       />
-      <EnGarde />
+      <BoutStage>
+        <MatchReport />
+      </BoutStage>
     </>
   );
 }

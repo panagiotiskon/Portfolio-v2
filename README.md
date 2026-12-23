@@ -1,8 +1,12 @@
 # FENCE_THE_BUG.EXE — Portfolio v2
 
-A scroll-driven, pixel-art fencing bout. Each scroll beat the fencer lunges at a target; every hit reveals the next portfolio card.
+A sabre final you scroll through. It opens as the pixel game, then the camera swings round and the flat picture turns out
+to be a 3D hall with a full crowd. Five touches, one section each; the last one the visitor can parry themselves.
 
-Built with Next.js (App Router), React, TypeScript and Tailwind CSS v4.
+Built with Next.js (App Router), React, TypeScript, Tailwind CSS v4 and three.js. The hall is all code: no models, images or sound files.
+
+- `/`: the 3D bout (`src/lib/bout`, `src/components/bout`), followed by the plain-HTML match report
+- `/classic`: the original 8-bit version (`src/lib/en-garde`, `src/components/en-garde`), described below
 
 ## Getting started
 

@@ -9,6 +9,38 @@ export const LINKS = {
 };
 
 /** Line under the victory card heading: the ask. */
+/** Captions for the 3D bout. The long versions of all of this are in the match report below it. */
+export const BOUT = {
+  hook: "He writes software. He fences sabre. Tonight he does both.",
+  kit: {
+    title: "The developer who fences",
+    body: "Full stack developer from Athens, with 18 years in sabre and a Computer Science degree. This is the kit he works in.",
+    labels: { mask: "React", jacket: "Redux-Observables", glove: "REST APIs", sabre: "Java + Spring Boot", cord: "MySQL" },
+  },
+  jobs: [
+    "Builds the Kotsovolos website and the KRetail app that in-store sales agents use.",
+    "Built REST APIs with Spring Boot and MySQL, and integrated services such as Stripe.",
+  ],
+  projects: [
+    "Reads Sentinel-2 images to show Civil Protection which uncleared plots to inspect first.",
+    "Both lamps are lit. Whose touch is it? Ask, and every answer cites the rules it stands on.",
+    "A professional network that works out who you should meet next.",
+  ],
+  trophies: { title: "18 years in the rafters", body: "Ten of them at a professional level, fencing for Greece." },
+  banners: [
+    { when: "2008", title: "First sabre" },
+    { when: "2016", title: "Goes professional" },
+    { when: "5×", title: "Panhellenic Champion" },
+    { when: "2023", title: "European Games & Worlds" },
+    { when: "2026", title: "Mediterranean Games" },
+    { when: "Ref", title: "International Referee" },
+  ],
+  belle: {
+    title: "4–4. Next touch wins.",
+    body: "The Bug will come at your head. Parry when the rings meet.",
+  },
+};
+
 export const VICTORY_PITCH = "You made it this far. If you're building something, or just want to chat, I'd like to hear about it.";
 
 export const RN = ["", "START","ABOUT", "EXPERIENCE", "PROJECTS", "TROPHIES", "CONTACT"];

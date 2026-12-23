@@ -39,7 +39,7 @@ A visit counts as a success when the visitor does one or more of these:
 
 ## Brand Commitments
 
-- **Pixel-art / 8-bit world is binding:** Press Start 2P and VT323 type, the CRT effect, and game framing (rounds, HUD, "character select", "trophy room").
+- **The pixel game is the origin, not the limit:** the site opens in 8-bit and becomes an inked 3D hall; `/classic` keeps the original. Still binding: Press Start 2P and VT323 type, the CRT effect, and game framing (rounds, HUD, "character select", "trophy room").
 - **Voice:** game-flavoured labels around plain, first-person, factual bio and project copy.
 - **Name and title:** FENCE_THE_BUG.EXE. Tagline: "The developer who fences".
 
