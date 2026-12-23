@@ -39,10 +39,9 @@ export const WINDOWS: Record<CardId, [number, number]> = {
 };
 
 /** Words that stand in the hall: [in from, in until, out from, out until]. */
-export type WordId = "title" | "about" | "p0" | "p1" | "p2" | "win" | "talk";
+export type WordId = "title" | "p0" | "p1" | "p2" | "win" | "talk";
 export const WORDS: Record<WordId, [number, number, number, number]> = {
   title: [-9, -8, 3.6, 6.4],
-  about: [16.2, 18.2, 21.4, 23.2],
   p0: [47.6, 50, 52.5, 53.8],
   p1: [53, 55, 57.2, 58.6],
   p2: [58, 60, 62.2, 63.6],
@@ -177,7 +176,7 @@ const CAMS: CamKey[] = [
   c(6.2, [-9.5, 4.6, 9.4], [0.4, 1.9, -1], 46, { r: 0.02 }), c(8.4, [-5.4, 1.5, 5.4], [0.3, 1.75, -0.6], 46), c(10.6, [-4.6, 1.3, 3.6], [0.8, 1.25, 0], 40),
   c(13.4, [-3.6, 0.9, 3.1], [0.6, 1.1, 0], 40), c(HITS.t1, [-1.3, 0.75, 2.9], [0.85, 1.12, 0], 42),
   // About: round to the front of him while the kit lifts off
-  c(18.2, [1.0, 1.5, -3.5], [0.1, 1.42, 0], 40, { sx: 0.36 }), c(21.6, [1.6, 1.62, -3.3], [0.1, 1.42, 0], 40, { sx: 0.36 }),
+  c(18.2, [0.7, 1.5, -2.9], [-0.2, 1.42, 0], 44, { sx: 0.36 }), c(21.6, [1.0, 1.6, -2.8], [-0.2, 1.42, 0], 44, { sx: 0.36 }),
   c(23.8, [0.6, 1.8, 6.4], [-0.1, 1.1, 0], 38), c(HITS.b1, [1.4, 1.0, 4.2], [-0.9, 1.1, 0], 38), c(26.8, [1.0, 1.2, 4.8], [-0.4, 1.1, 0], 38),
   c(29.3, [0.7, 0.7, 2.7], [-0.3, 1.25, 0], 42),
   // the clash close up, then the answer from behind the Bug

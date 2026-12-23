@@ -85,8 +85,8 @@ export default function BoutStage({ children }: { children: ReactNode }) {
   const belle = on("belle") && duel.phase !== "live";
   const extras = (
     <>
-      <button type="button" className="btn btn-sm" aria-pressed={sound} onClick={toggleSound}>Sound</button>
-      <button type="button" className="btn btn-sm" aria-pressed={retro} onClick={toggleRetro}>8-bit</button>
+      <button type="button" className="quiet" aria-pressed={sound} onClick={toggleSound}>Sound</button>
+      <button type="button" className="quiet" aria-pressed={retro} onClick={toggleRetro}>8-bit</button>
     </>
   );
 
@@ -101,7 +101,7 @@ export default function BoutStage({ children }: { children: ReactNode }) {
           <div className="bout-ui">
             <div className={`pins ${on("kit") ? "" : "off"}`} aria-hidden="true">
               {(Object.keys(BOUT.kit.labels) as (keyof typeof BOUT.kit.labels)[]).map((k) => (
-                <div key={k} className={`pin ${k === "glove" || k === "cord" ? "dn" : ""}`} ref={pin(k)}><b>{BOUT.kit.labels[k]}</b></div>
+                <div key={k} data-k={k} className={`pin ${k === "glove" || k === "cord" ? "dn" : ""}`} ref={pin(k)}><b>{BOUT.kit.labels[k]}</b></div>
               ))}
             </div>
             <div className={`pins ${on("p0") ? "" : "off"}`} aria-hidden="true">
@@ -114,7 +114,7 @@ export default function BoutStage({ children }: { children: ReactNode }) {
                 {MENU.map((s) => (
                   <button key={s.id} type="button" aria-current={hud.stop === s.id} onClick={() => { setMenu(false); goto(s.id); }}>{s.label}</button>
                 ))}
-                <div className="only-phone">{extras}</div>
+                <div className="only-small">{extras}</div>
               </nav>
               <div className="scorebug" role="img" aria-label={`Score: Kontoeidis ${hud.left}, the Bug ${hud.right}`}>
                 <span className={`l ${l ? "on" : ""}`}>KON</span><span className="n">{hud.left}</span><i /><span className="n">{hud.right}</span><span className={`r ${r ? "on" : ""}`}>BUG</span>
@@ -150,7 +150,7 @@ export default function BoutStage({ children }: { children: ReactNode }) {
                 </div>
               </Cap>
             ))}
-            <Cap on={on("trophies")} side="mid" accent="var(--color-gold)" tag="Trophies">
+            <Cap on={on("trophies")} side="mid" accent="var(--color-gold)">
               <h2>{BOUT.trophies.title}</h2>
             </Cap>
             <Cap on={belle} side="mid" accent="var(--color-crimson-hi)" tag="La belle">
@@ -162,14 +162,11 @@ export default function BoutStage({ children }: { children: ReactNode }) {
               </div>
             </Cap>
             {duel.phase === "live" && <Duel s={duel.s} parry={parry} watch={watch} />}
-            <Cap on={on("contact")} side="right" accent="var(--color-lime)" tag="Contact">
-              <h2>{duel.phase === "won" ? "Your parries. His touch." : "He wins. The Bug is fixed."}</h2>
+            <Cap on={on("contact")} side="right" accent="var(--color-gold)">
+              <h2 className={duel.phase === "won" ? undefined : "sr-only"}>{duel.phase === "won" ? "Your parries. His touch." : "He wins 5–4. Get in touch."}</h2>
+              <div className="row mail"><p>{LINKS.email}</p><CopyEmail /></div>
               <div className="row">
                 <a className="btn btn-go" href={`mailto:${LINKS.email}`}>Email me</a>
-                <CopyEmail />
-              </div>
-              <p className="sub" style={{ userSelect: "all", overflowWrap: "anywhere" }}>{LINKS.email}</p>
-              <div className="row">
                 <a className="btn" href={LINKS.linkedin} target="_blank" rel="noopener">LinkedIn</a>
                 <a className="btn" href={LINKS.github} target="_blank" rel="noopener">GitHub</a>
               </div>

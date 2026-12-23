@@ -43,8 +43,7 @@ const REFZ = -3.1;
 /** The lettering in the hall. */
 const SIGNS: Record<WordId, Sign> = {
   title: { lines: ["FENCE", "THE BUG"], at: [0, 4.02, -0.4], h: 0.78, color: "#22d865", top: "#a6ffc4" },
-  about: { lines: ["FULL", "STACK"], at: [-0.35, 2.15, 2.5], yaw: Math.PI, h: 0.72, color: "#22d865", top: "#a6ffc4" },
-  p0: { lines: ["myField"], at: [1.2, 1.5, -5.2], h: 1.5, color: "#ff7a2e", top: "#ffd0a0", tall: { at: [2.2, 1.4, -5], s: 0.72 } },
+  p0: { lines: ["myField"], at: [-1.5, 2.7, -5.2], h: 1.3, color: "#ff7a2e", top: "#ffd0a0", tall: { at: [2.2, 1.4, -5], s: 0.72 } },
   p1: { lines: ["FencingRef"], at: [-0.35, 2.42, -2.4], h: 0.45, color: "#ffb21f", top: "#fff0b8", tall: { at: [-1.15, 2.75, -2.4], s: 0.62 } },
   p2: { lines: ["ConnectIn"], at: [0.4, 5.2, -10.2], h: 1.35, color: "#3cc4d8", top: "#d6fbff" },
   win: { lines: ["5-4"], at: [1.3, 2.45, -3], h: 1.35, color: "#ffb21f", top: "#fff0b8" },
@@ -142,7 +141,7 @@ export class Bout {
     this.h = h;
     this.dpr = Math.min(window.devicePixelRatio || 1, this.maxDpr);
     // cap the pixel count, not just the ratio: a 4K window would otherwise shade 8M pixels
-    const cap = this.o.low ? 1.3e6 : 3.2e6;
+    const cap = this.o.low ? 1.1e6 : 2.6e6;
     this.dpr = Math.min(this.dpr, Math.sqrt(cap / (w * h)));
     this.r.setPixelRatio(this.dpr);
     this.r.setSize(w, h, false);
@@ -172,8 +171,8 @@ export class Bout {
     if (ms > 250) return;
     if (ms > 24) this.slow++;
     else this.ok++;
-    if (this.slow + this.ok < 90) return;
-    if (this.slow > 45 && (this.samples || this.maxDpr > 0.75)) {
+    if (this.slow + this.ok < 50) return;
+    if (this.slow > 25 && (this.samples || this.maxDpr > 0.75)) {
       if (this.samples) this.samples = 0;
       else this.maxDpr = Math.max(0.75, Math.min(this.maxDpr, this.dpr) * 0.8);
       this.resize(this.w, this.h);
@@ -350,8 +349,8 @@ export class Bout {
     const sp = Math.max(pop(HITS.t1, 1.6), pop(HITS.t2, 1.6), pop(HITS.t3, 1.8), pop(HITS.t4, 1.8), pop(HITS.t5, 0.9) * 1.7, pop(29.4, 0.6) * 0.8, pop(90.3, 0.9));
     const parry = (T > 29.3 && T < 30.2) || (T > 90.2 && T < 91.4);
     this.camera(T);
-    this.star.update(sp * 0.42, parry ? this.panos.kit.sabre.clone() : this.panos.tip.clone().lerp(s.aimP, 0.35), this.cam, T * 0.4);
-    this.starR.update(Math.max(pop(HITS.b1, 0.9), pop(HITS.b2, 0.9), pop(HITS.t3, 1.8), pop(HITS.b3, 0.9), pop(HITS.b4, 0.9)) * 0.32, this.bug.tip, this.cam, -T * 0.4);
+    this.star.update(sp * 0.32, parry ? this.panos.kit.sabre.clone() : this.panos.tip.clone().lerp(s.aimP, 0.35), this.cam, T * 0.4);
+    this.starR.update(Math.max(pop(HITS.b1, 0.9), pop(HITS.b2, 0.9), pop(HITS.t3, 1.8), pop(HITS.b3, 0.9), pop(HITS.b4, 0.9)) * 0.24, this.bug.tip, this.cam, -T * 0.4);
 
     // sparks where steel meets steel, and where he lands
     if (this.time - this.clash < 1.1) this.sparks.update(this.time - this.clash, this.panos.kit.sabre, "#ff9a2e");
@@ -370,6 +369,7 @@ export class Bout {
     for (const { id, w } of this.words) w.update(bump(...WORDS[id], T), time, this.o.reduced, clamp((1.25 - this.w / this.h) / 0.75));
     const cu0 = this.crowd.uniforms;
     this.field.update(bump(47.8, 50.4, 52.4, 53.6, T), ss(49, 52, T), time);
+    this.courtside.group.visible = bump(48.6, 49.4, 52.6, 53.4, T) < 0.5; // nobody stands in a field
     this.net.update(bump(58, 61, 62.2, 63.2, T), time);
     const podium = T > 99.4;
     this.arena.podium.visible = podium;

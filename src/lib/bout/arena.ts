@@ -214,8 +214,8 @@ export class Arena {
       this.ribbonU.push(u);
       return mat;
     };
-    board(0.96, -0.3, 0.32, ribbon("low", ["THE DEVELOPER WHO FENCES", "★", "FENCE THE BUG", "★"], "#3cff7a", "#14122a"), 0.006, 3);
-    board(15.55, 8.95, 10.1, ribbon("high", ["KONTOEIDIS", "VS", "THE BUG", "FINAL"], "#ffc94a", "#1b1530"), -0.004, 6, 0.4);
+    board(0.96, -0.3, 0.32, ribbon("low", ["FENCE THE BUG", ""], "#3cff7a", "#14122a"), 0.004, 2, 0.16);
+    board(15.55, 8.95, 10.1, ribbon("high", [], "#ffc94a", "#1b1530"), 0, 6, 0.4);
 
     // ---- rig
     const rig = new THREE.Group();

@@ -42,7 +42,6 @@ export const disposeTextures = () => {
   cache.clear();
 };
 
-const INK = "#14122a";
 /** The waves on the shoulders of the national kit, in four blues. `down`: how far they reach. */
 const swell = (g: CanvasRenderingContext2D, w: number, down: number, seed: number) => {
   const blues = ["#1d2a6b", "#2447b8", "#2f62e8", "#7fb0ff"];
@@ -369,18 +368,6 @@ export class Scoreboard {
   }
 }
 
-/** Lettering on the hall floor. */
-export const floorArt = () =>
-  once("floor", () => {
-    const [c, g] = canvas(1408, 216);
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.font = pixelFont(104);
-    g.fillStyle = "#8d84ff";
-    g.fillText("SABRE FINAL", 704, 116);
-    g.fillRect(0, 100, 90, 14); g.fillRect(1318, 100, 90, 14);
-    return tex(c);
-  });
 export const greekFlag = () =>
   once("greek-flag", () => {
     const [c, g] = canvas(270, 180);
@@ -391,20 +378,5 @@ export const greekFlag = () =>
     g.fillRect(0, 0, 100, 100);
     g.fillStyle = "#f4f1fb";
     g.fillRect(40, 0, 20, 100); g.fillRect(0, 40, 100, 20);
-    return tex(c);
-  });
-export const sign = (text: string) =>
-  once(`sign-${text}`, () => {
-    const [c, g] = canvas(460, 150);
-    g.fillStyle = "#fff6ea";
-    g.fillRect(0, 0, 460, 150);
-    g.strokeStyle = INK;
-    g.lineWidth = 10;
-    g.strokeRect(5, 5, 450, 140);
-    g.fillStyle = INK;
-    g.textAlign = "center";
-    g.textBaseline = "middle";
-    g.font = pixelFont(48);
-    g.fillText(text, 230, 80);
     return tex(c);
   });

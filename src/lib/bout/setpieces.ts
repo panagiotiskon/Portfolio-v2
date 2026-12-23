@@ -23,7 +23,7 @@ export class Field {
   constructor() {
     const split = (x0: number, z0: number, x1: number, z1: number, depth: number, seed: number) => {
       const w = x1 - x0, d = z1 - z0;
-      if (depth === 0 || (w < 2.4 && d < 2.4)) {
+      if (depth === 0 || (w < 3 && d < 3)) {
         this.plots.push({ x: (x0 + x1) / 2, z: (z0 + z1) / 2, w: w - 0.14, d: d - 0.14, n: hash(seed * 3.3 + 1) });
         return;
       }
@@ -36,23 +36,23 @@ export class Field {
         split(x0, z0 + d * t, x1, z1, depth - 1, seed * 2 + 2);
       }
     };
-    split(-12.5, 1.75, 12.5, 8.6, 5, 1);
-    split(-12.5, -8.6, 12.5, -2.7, 5, 7);
+    split(-12.5, 1.75, 12.5, 8.6, 4, 1);
+    split(-12.5, -8.6, 12.5, -2.7, 4, 7);
     this.flagged = this.plots.reduce((b, p) => (Math.hypot(p.x - 0.6, p.z - 4) < Math.hypot(b.x - 0.6, b.z - 4) ? p : b));
     this.flagged.n = 0.95;
 
     const greens = ["#1f7a45", "#2f9a52", "#58b84e", "#8ac34a", "#b9c24a", "#d2a63c"].map((c) => new THREE.Color(c));
     this.boxes = new THREE.InstancedMesh(new THREE.BoxGeometry(1, 1, 1), toon({ id: 82, line: 1 }), this.plots.length);
     this.plots.forEach((p, i) => this.boxes.setColorAt(i, p === this.flagged ? new THREE.Color("#e2562a") : greens[Math.min(5, Math.floor(p.n * 6.3))]));
-    // dry brush on the plots nobody has cleared, crop rows on the rest
+    // dry brush on the plots nobody has cleared; the rest stay plain
     this.plots.forEach((p, i) => {
       const dry = p.n > 0.72;
-      const step = dry ? 0.42 : 0.5;
+      if (!dry) return;
+      const step = 0.7;
       for (let x = -p.w / 2 + 0.3; x < p.w / 2 - 0.2; x += step)
-        for (let z = -p.d / 2 + 0.3; z < p.d / 2 - 0.2; z += dry ? 0.42 : 0.62) {
+        for (let z = -p.d / 2 + 0.3; z < p.d / 2 - 0.2; z += step) {
           const h = hash(x * 13.7 + z * 7.1 + i);
-          if (!dry && (i % 3 !== 0)) continue;
-          this.tuftAt.push({ p, x: p.x + x + (dry ? (h - 0.5) * 0.3 : 0), z: p.z + z + (dry ? (hash(h * 9) - 0.5) * 0.3 : 0), s: dry ? 0.2 + h * 0.3 : 0.16 });
+          this.tuftAt.push({ p, x: p.x + x + (h - 0.5) * 0.3, z: p.z + z + (hash(h * 9) - 0.5) * 0.3, s: 0.24 + h * 0.3 });
         }
     });
     this.tufts = new THREE.InstancedMesh(new THREE.ConeGeometry(0.42, 1, 5), toon({ id: 84, line: 0.8 }), this.tuftAt.length);
@@ -337,7 +337,7 @@ export class Letters {
           colours.push(lo.clone().lerp(hi, clamp(1 - (y - 1) / 7)));
         }
     });
-    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(cell * 0.94, cell * 0.94, cell * 1.7), toon({ id, glow: 0.42, line: 0.6 }), this.cells.length);
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(cell * 0.94, cell * 0.94, cell * 1.7), toon({ id, glow: 0.22, line: 0.6 }), this.cells.length);
     colours.forEach((c, i) => this.mesh.setColorAt(i, c));
     this.mesh.frustumCulled = false;
     this.mesh.visible = false;

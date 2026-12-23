@@ -3,7 +3,7 @@ import * as THREE from "three";
 import { hash } from "./math";
 import { merge, paint } from "./loft";
 import { light, toon } from "./materials";
-import { floorArt, greekFlag, sign } from "./textures";
+import { greekFlag } from "./textures";
 
 const FLOOR = -0.34;
 type P = [number, number, number];
@@ -95,7 +95,7 @@ export class Courtside {
         float a = s * s * 1.6 + ray * .8; o0 = vec4(vec3(.92, .96, 1.) * a, a); o1 = vec4(0.); }`,
       {},
     );
-    const spots: [number, number][] = [[-6.6, -6.6], [-5.5, -7.1], [-4.4, -6.8], [3.6, -6.9], [4.7, -7.2], [5.8, -6.7], [6.9, -7.0], [-9.7, -4.4], [-10.1, -3.2], [9.8, -4.0], [10.2, -2.9], [-9.9, 3.4], [9.9, 3.6], [10.3, 2.2]];
+    const spots: [number, number][] = [[-6.6, -6.6], [-5.4, -7.0], [5.4, -7.0], [6.6, -6.7], [-10, -3.6], [10, -3.6]];
     spots.forEach(([x, z], i) => {
       const yaw = Math.atan2(z, -x) + (hash(i) - 0.5) * 0.3;
       put(photographer(LOOKS[i % 5]), x, z, yaw, 100 + i);
@@ -111,14 +111,7 @@ export class Courtside {
     put(coach({ top: "#2f62e8", legs: "#1d2a6b", skin: "#c98d68", hair: "#8d8aa8" }), -9.2, -0.9, 0, 118);
     put(coach({ top: "#c81e4a", legs: "#5a1030", skin: "#e2b08c", hair: "#241a24" }), 9.2, -0.9, Math.PI, 119);
 
-    // lettering painted on the floor
-    const g = new THREE.PlaneGeometry(11, 1.7);
-    g.rotateX(-Math.PI / 2);
-    const art = new THREE.Mesh(g, toon({ id: 7, map: floorArt(), ground: true, line: 0, polygonOffset: -2 }));
-    art.position.set(0, FLOOR + 0.012, 2.9);
-    this.group.add(art);
-
-    // flags on long poles and hand-painted signs, up in the stands
+    // flags on long poles, up in the stands
     const cloth = (w: number, h: number, map: THREE.Texture, x: number, y: number, z: number, yaw: number, i: number, wave: number) => {
       const g = new THREE.PlaneGeometry(w, h, 14, 8);
       g.translate(w / 2, 0, 0);
@@ -138,8 +131,7 @@ export class Courtside {
       this.group.add(o);
       if (wave) this.flags.push(o);
     };
-    [[-9.5, 5.2, -13.2], [7.6, 6.4, -14.6], [-16.2, 5.6, -8.5], [15.2, 4.9, -9.6], [-14, 6.4, 9.5], [13.6, 6.2, 10.2]].forEach(([x, y, z], i) => cloth(2.5, 1.65, greekFlag(), x, y, z, z > 0 ? Math.PI : 0, i, 1));
-    [["ALLEZ!", -12.6, 3.7, -10.9, 0.55], ["GO PANOS", 11.4, 3.9, -11.5, -0.4], ["DEBUG IT", -17.4, 4.2, -3.6, 1.35]].forEach(([w, x, y, z, a], i) => cloth(1.9, 0.62, sign(w as string), x as number, y as number, z as number, a as number, 7 + i, 0));
+    [[-9.5, 5.2, -13.2], [7.6, 6.4, -14.6], [-14, 6.4, 9.5], [13.6, 6.2, 10.2]].forEach(([x, y, z], i) => cloth(2.5, 1.65, greekFlag(), x, y, z, z > 0 ? Math.PI : 0, i, 1));
   }
 
   /** `busy` 0 to 1: how hard the photographers are working. */

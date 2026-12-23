@@ -55,18 +55,18 @@ function person(lod: boolean) {
     const ix = g.index ? [...g.index.array] : [...Array(g.attributes.position.count).keys()];
     idx.push(...ix.map((i) => i + o));
   };
-  const body = new THREE.CylinderGeometry(0.17, 0.23, 0.62, lod ? 5 : 7, 1);
+  const body = new THREE.CylinderGeometry(0.17, 0.23, 0.62, lod ? 5 : 6, 1, lod);
   body.scale(1, 1, 0.72);
   body.translate(0, 0.42, 0);
   add(body, 0);
-  const head = lod ? new THREE.CylinderGeometry(0.1, 0.09, 0.24, 6, 1) : new THREE.SphereGeometry(0.125, 8, 6);
+  const head = lod ? new THREE.CylinderGeometry(0.1, 0.09, 0.24, 5, 1, true) : new THREE.SphereGeometry(0.125, 7, 5);
   head.translate(0, 0.88, 0.01);
   add(head, 1);
-  const hair = new THREE.SphereGeometry(lod ? 0.13 : 0.14, lod ? 6 : 8, 3, 0, Math.PI * 2, 0, Math.PI * 0.5);
+  const hair = new THREE.SphereGeometry(lod ? 0.13 : 0.14, lod ? 5 : 7, 2, 0, Math.PI * 2, 0, Math.PI * 0.5);
   hair.translate(0, 0.9, -0.02);
   add(hair, 2);
   for (const s of [-1, 1]) {
-    const arm = new THREE.CylinderGeometry(0.045, 0.055, 0.46, lod ? 3 : 5, 1);
+    const arm = new THREE.CylinderGeometry(0.045, 0.055, 0.46, lod ? 3 : 4, 1, true);
     arm.translate(0, -0.23, 0);
     add(arm, s < 0 ? 3 : 4);
   }
@@ -177,8 +177,8 @@ export class Crowd {
           }
           // clothes go quiet under house light so the piste keeps the colour
           float g = dot(col, vec3(.3, .55, .15));
-          col = mix(mix(vec3(g), uHouse * 1.5, .3), col, .66 + .2 * uExcite);
-          vec3 c = col * uBase * mix(uShade * .5, vec3(1.08), k) * mix(.42, 1., smoothstep(.1, .85, vUp)) * mix(uHouse, vec3(1.), .24) * h * 1.7;
+          col = mix(mix(vec3(g), uHouse * 1.4, .4), col, .34 + .16 * uExcite);
+          vec3 c = col * uBase * mix(uShade * .5, vec3(1.08), k) * mix(.42, 1., smoothstep(.1, .85, vUp)) * mix(uHouse, vec3(1.), .2) * h * 1.45;
           float rim = smoothstep(.4, .85, 1. - abs(dot(nv, v))) * smoothstep(.0, .5, n.y + .15);
           c += uRimCol * rim * .5 * h;
           // lamps sweep the stands, and a touch runs through them as a ring of light

@@ -13,8 +13,8 @@ export const LINKS = {
 export const BOUT = {
   hook: "He writes software. He fences sabre. Tonight he does both.",
   kit: {
-    title: "The developer who fences",
-    body: "Athens. Computer Science degree. 18 years in sabre.",
+    title: "Full-stack developer",
+    body: "Based in Athens. 18 years in sabre.",
     labels: { mask: "React", jacket: "Redux-Observables", glove: "REST APIs", sabre: "Java + Spring Boot", cord: "MySQL" },
   },
   jobs: [
