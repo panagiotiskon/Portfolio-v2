@@ -19,6 +19,7 @@ const ICONS: Record<Exclude<IconName, "badgeG" | "orbG">, Grid> = {
   bug: ["..k......k..", "...k....k...", "....kkkk....", "...krrrrk...", "k.krwkkwrk.k", ".kkrrrrrrkk.", "..krrkkrrk..", "kkkrrrrrrkkk", "..krrkkrrk..", ".kkrrrrrrkk.", "k..krrrrk..k", "....kkkk...."],
   lock: ["....kkkk....", "...kssssk...", "..ksk..ksk..", "..ks....sk..", "..ks....sk..", ".kkkkkkkkkk.", ".kggggggggk.", ".kgggkkgggk.", ".kgggkkgggk.", ".ggggkkgggg.", ".kddddddddk.", ".kkkkkkkkkk."],
   term: ["kkkkkkkkkkkk", "krkgkGkssssk", "kkkkkkkkkkkk", "kzzzzzzzzzzk", "kzGzzzzzzzzk", "kzzGzzzzzzzk", "kzzzGzzzzzzk", "kzzGzzzzzzzk", "kzGzzzwwwzzk", "kzzzzzzzzzzk", "kzzzzzzzzzzk", "kkkkkkkkkkkk"],
+  mail: ["............", "kkkkkkkkkkkk", "kkppppppppkk", "kpkppppppkpk", "kppkppppkppk", "kpppkppkpppk", "kppppkkppppk", "kppppppppppk", "kppppppppppk", "kppppppppppk", "kkkkkkkkkkkk", "............"],
   inbox: ["kkkkkkkkkkkk", "kwwwwwwwwwwk", "kwnwwwwwwwwk", "kwwwwwwwwwwk", "kwnwnnnwwwwk", "kwnwnwwnwwwk", "kwnwnwwnwwwk", "kwnwnwwnwwwk", "kwnwnwwnwwwk", "kwwwwwwwwwwk", "kwwwwwwwwwwk", "kkkkkkkkkkkk"],
 };
 

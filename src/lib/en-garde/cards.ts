@@ -25,7 +25,7 @@ export function cardScroll(L: Layout, pageY: number, card: number, native: boole
   if (native) return { read: null, more: false };
   const h = L.holdOf[card];
   const read = readOffset(L, pageY, card);
-  return { read, more: !!h && read < h.len - 1 };
+  return { read, more: !!h && read < h.read - 1 };
 }
 
 export type Reveal = {

@@ -11,9 +11,13 @@ export type Hud = {
   round: number;
   sub: string;
   subColor: string;
-  /** Short label for the mobile bar ("R3/7", "LA BELLE", "VICTORY"). */
+  /** Short label for the mobile bar ("R3/6", "LA BELLE", "VICTORY"). */
   short: string;
   shortColor: string;
+  /** Section name under the mobile bar's short label, so "R3/6" never has to be decoded. */
+  section: string;
+  /** 3-letter fallback for the narrowest phones. */
+  sectionAbbr: string;
   /** True right after the round number changes: the HUD round label lights up. */
   roundPop: boolean;
   me: string;
@@ -47,6 +51,8 @@ export function computeHud(L: Layout, m: Model, y: number, tick: number): Hud {
     subColor: m.win ? "#3cff7a" : m.belle ? flash : "#a49fbd",
     short: m.win ? "VICTORY" : m.belle ? "LA BELLE" : `R${m.round}/${TOTAL_ROUNDS}`,
     shortColor: m.win ? "#3cff7a" : m.belle ? flash : "#ffc94a",
+    section: RN[m.round],
+    sectionAbbr: RS[m.round],
     roundPop: m.roundPop >= 0 && m.roundPop < 1,
     me: pad(m.me),
     bug: pad(m.bug),

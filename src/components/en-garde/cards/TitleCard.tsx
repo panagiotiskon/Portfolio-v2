@@ -1,6 +1,6 @@
 import { memo, type CSSProperties } from "react";
 import type { CardFrame } from "@/lib/en-garde/cards";
-import { LINKS } from "@/lib/en-garde/content";
+import { LINKS, TITLE_ROLE } from "@/lib/en-garde/content";
 import { CARD } from "@/lib/en-garde/rounds";
 import { CardSlot, PixelIcon, pixelButton, sameCardProps } from "../ui";
 
@@ -24,6 +24,11 @@ export const TitleCard = memo(function TitleCard({ frame, blinkOn, still }: Prop
           <span>Welcome to</span>
           <span className="text-gold">A Full Stack Developer&apos;s Game</span>
         </div>
+        <p className="m-0 -mt-1 flex flex-col items-center gap-x-2.5 font-vt text-vt-body/[1.15] min-[600px]:flex-row">
+          <span className="text-balance">{TITLE_ROLE[0]}</span>
+          <span aria-hidden="true" className="hidden text-dim min-[600px]:inline">·</span>
+          <span className="text-muted">{TITLE_ROLE[1]}</span>
+        </p>
         <nav aria-label="Main menu" className="flex flex-wrap justify-center gap-3.5">
           <a href={LINKS.github} target="_blank" rel="noopener" className={menu}>
             <PixelIcon name="term" size={24} />
@@ -33,6 +38,12 @@ export const TitleCard = memo(function TitleCard({ frame, blinkOn, still }: Prop
             <PixelIcon name="inbox" size={24} />
             LINKEDIN
           </a>
+          {LINKS.email && (
+            <a href={`mailto:${LINKS.email}`} className={menu}>
+              <PixelIcon name="mail" size={24} />
+              EMAIL
+            </a>
+          )}
           {LINKS.resume && (
             <a href={LINKS.resume} download className={menu}>
               <PixelIcon name="scroll" size={24} />

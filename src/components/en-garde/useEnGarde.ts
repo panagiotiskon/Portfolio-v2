@@ -315,7 +315,7 @@ export function useEnGarde({ pace = "Normal", forceReducedMotion = false }: EnGa
       const panel = el.querySelector<HTMLElement>("[data-panel]");
       if (!h || !panel) return;
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => scrollToPage(h.y0 + Math.min(h.len, panel.scrollTop)));
+      raf = requestAnimationFrame(() => scrollToPage(h.y0 + Math.min(h.read, panel.scrollTop)));
     };
     root.addEventListener("focusin", onFocusIn);
     return () => {

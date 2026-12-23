@@ -1,6 +1,6 @@
 // Scroll timeline: converts the viewport size into a sequence of scroll segments
 // (title → transition → touché → …), plus snap points and per-card visibility windows.
-import { FINAL_CARD, ROUNDS } from "./rounds";
+import { CARD, FINAL_CARD, ROUNDS } from "./rounds";
 
 /** Fencer reach in art pixels: distance from rest position to the target. */
 export const REACH = 63;
@@ -60,8 +60,12 @@ export type CardWindow = { inS: number; inE: number; outS: number; outE: number 
  *
  * Two coordinate spaces: page y (readY() in useEnGarde: window or the touch scroller, includes every pause) and bout y (what segments,
  * windows and snaps are written in, pauses removed). `y0` is the page y where the pause starts.
+ *
+ * `read` is the part of the pause that scrolls the card's content (its overflow); any rest after
+ * it (`len - read`) is a dwell: the card just sits still. Phones have no snap points, so the
+ * profile card, which would otherwise always be mid-slide, gets a dwell to be seen at rest.
  */
-export type Hold = { card: number; at: number; len: number; y0: number };
+export type Hold = { card: number; at: number; len: number; read: number; y0: number };
 
 /** Card id → px its content overflows the card area (measured from the DOM). */
 export type Overflow = Record<number, number>;
@@ -127,8 +131,10 @@ export function computeLayout(
   const Wa = Math.ceil(W / S), Ha = Math.ceil(H / S), pf = PACE[pace] ?? 1;
   // touché segment: about one swipe on mobile, a few wheel notches on desktop. The card is
   // readable for most of it, so it doesn't need to be long.
-  const TU = Math.round(Math.max(520, Hs * (mob ? 1.1 : 0.85)) * pf);
-  const TB = Math.round(TU * 0.55); // round change: a short walk past the round sign
+  const TU = Math.round(Math.max(520, Hs * (mob ? 1 : 0.85)) * pf);
+  // round change: a short walk past the round sign. Phones have no snaps to carry the reader
+  // over it, so the empty arena between cards is kept shorter there.
+  const TB = Math.round(TU * (mob ? 0.42 : 0.55));
   const TI = Math.round(TU * 0.45); // title
   const pisteTop = Math.ceil(Hs / S) - (mob ? 16 : 24);
   const camFrac = mob ? 2 / Wa : W < 700 ? 0.06 : 0.2;
@@ -201,9 +207,11 @@ export function computeLayout(
   const holdOf: Record<number, Hold> = {};
   let paused = 0;
   for (const [card, at] of Object.entries(cardSnap).map(([c, v]) => [Number(c), v]).sort((a, b) => a[1] - b[1])) {
-    const len = Math.round(overflow[card] ?? 0);
+    const read = Math.max(0, Math.round(overflow[card] ?? 0));
+    const dwell = mob && card === CARD.profile ? Math.round(Hs * 0.35) : 0;
+    const len = read + dwell;
     if (len <= 0) continue;
-    const h: Hold = { card, at, len, y0: at + paused };
+    const h: Hold = { card, at, len, read, y0: at + paused };
     holds.push(h);
     holdOf[card] = h;
     paused += len;
@@ -241,10 +249,10 @@ export function pageY(L: Pick<Layout, "holds">, by: number): number {
   return y;
 }
 
-/** How far a card's content is scrolled (px) at page y: 0 before its pause, `len` after it. */
+/** How far a card's content is scrolled (px) at page y: 0 before its pause, `read` once past it. */
 export function readOffset(L: Pick<Layout, "holdOf">, y: number, card: number): number {
   const h = L.holdOf[card];
-  return h ? Math.max(0, Math.min(h.len, y - h.y0)) : 0;
+  return h ? Math.max(0, Math.min(h.read, y - h.y0)) : 0;
 }
 
 /** Scroll position of the first card of a round (round 2 lands on the profile card). */

@@ -1,4 +1,5 @@
 import type { Ref } from "react";
+import { LINKS } from "@/lib/en-garde/content";
 import { lampStyle, type Hud } from "@/lib/en-garde/hud";
 
 type Props = {
@@ -45,12 +46,19 @@ export function MobileHud({ hud, hudRef, menuOpen, menuTop, onToggleMenu, onJump
         className="absolute inset-x-0 top-0 z-6 bg-ink pt-[env(safe-area-inset-top)] pr-[max(10px,env(safe-area-inset-right))] pl-[max(10px,env(safe-area-inset-left))] shadow-[0_3px_0_0_var(--color-edge)]"
       >
         <div className="grid h-11.25 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-          <span
-            className={`justify-self-start font-pixel text-ps-12 whitespace-nowrap transition-[background-color,box-shadow] duration-300 ${hud.roundPop ? "bg-gold shadow-[0_0_0_3px_var(--color-gold)]" : "shadow-[0_0_0_3px_transparent]"}`}
-            style={{ color: hud.roundPop ? "var(--color-ink)" : hud.shortColor }}
-          >
-            {hud.short}
-          </span>
+          {/* round on top, the section it stands for underneath: "R3/6" alone means nothing to a visitor */}
+          <div className="flex min-w-0 flex-col items-start gap-1 justify-self-start">
+            <span
+              className={`font-pixel text-ps-12 whitespace-nowrap transition-[background-color,box-shadow] duration-300 ${hud.roundPop ? "bg-gold shadow-[0_0_0_3px_var(--color-gold)]" : "shadow-[0_0_0_3px_transparent]"}`}
+              style={{ color: hud.roundPop ? "var(--color-ink)" : hud.shortColor }}
+            >
+              {hud.short}
+            </span>
+            <span className="font-vt text-vt-sm/none whitespace-nowrap text-muted">
+              <span className="max-[359px]:hidden">{hud.section}</span>
+              <span className="hidden max-[359px]:inline">{hud.sectionAbbr}</span>
+            </span>
+          </div>
           <div role="img" aria-label={hud.scoreAria} className="flex items-center gap-2">
             <span className="h-3.5 w-4" style={lampStyle(hud.greenOn, "green")} />
             <span className="font-pixel text-[14px] whitespace-nowrap text-fg">
@@ -84,8 +92,20 @@ export function MobileHud({ hud, hudRef, menuOpen, menuTop, onToggleMenu, onJump
         className={`absolute inset-x-0 bottom-0 z-7 flex flex-col gap-2.5 overflow-y-auto bg-[rgba(11,10,23,.97)] p-4 ${sheetClass(menuOpen, red)}`}
         style={{ top: menuTop }}
       >
+        {/* contact first: one tap from the menu, set apart from the round list */}
+        {LINKS.email && (
+          <a
+            href={`mailto:${LINKS.email}`}
+            onClick={onToggleMenu}
+            className={`${MENU_BTN} mb-2 justify-between bg-lime px-3.5 text-ink no-underline hover:text-ink ${rowMotion(menuOpen, red, 0).className}`}
+            style={{ transitionDelay: rowMotion(menuOpen, red, 0).delay }}
+          >
+            EMAIL ME
+            <span aria-hidden="true">▶</span>
+          </a>
+        )}
         {hud.sections.map((s, i) => {
-          const row = rowMotion(menuOpen, red, i);
+          const row = rowMotion(menuOpen, red, i + 1);
           return (
             <button
               key={s.round}

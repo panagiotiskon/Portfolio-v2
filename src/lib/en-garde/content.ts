@@ -11,7 +11,13 @@ export const LINKS = {
 /** Line under the victory card heading: the ask. */
 export const VICTORY_PITCH = "You made it this far. If you're building something, or just want to chat, I'd like to hear about it.";
 
-export const RN = ["", "START","ABOUT", "EXPERIENCE", "PROJECTS", "TROPHIES", "CONTACT"];
+/**
+ * Fact line on the title screen: role, employer and stack, for a visitor who never scrolls.
+ * Two parts, so a phone puts them on separate lines instead of breaking mid-phrase.
+ */
+export const TITLE_ROLE = ["Software Engineer at Kotsovolos (PPC Group)", "React · Java/Spring Boot"] as const;
+
+export const RN =["", "START","ABOUT", "EXPERIENCE", "PROJECTS", "TROPHIES", "CONTACT"];
 export const RF = ["", "TITLE SCREEN", "CHARACTER SELECT", "CAREER PATH", "TOURNAMENT", "TROPHY ROOM", "FINAL ROUND"];
 export const RS = ["", "TTL", "ABT", "EXP", "PRJ", "TRO", "CON"];
 
@@ -50,7 +56,7 @@ export const STATS: [string, number][] = [
 
 export type IconName =
   | "blade" | "armor" | "shield" | "scroll" | "trophy" | "star" | "medal" | "globe" | "whistle"
-  | "diploma" | "badge" | "badgeG" | "orb" | "orbG" | "bug" | "lock" | "term" | "inbox";
+  | "diploma" | "badge" | "badgeG" | "orb" | "orbG" | "bug" | "lock" | "term" | "inbox" | "mail";
 
 export const EQUIPPED: [string, IconName][] = [
   ["React", "armor"],
