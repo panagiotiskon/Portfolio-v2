@@ -13,14 +13,14 @@ export const STOPS: { id: StopId; label: string; at: number }[] = [
   { id: "title", label: "Start", at: 0 },
   { id: "about", label: "About", at: 18.4 },
   { id: "experience", label: "Experience", at: 33 },
-  { id: "projects", label: "Projects", at: 50 },
+  { id: "projects", label: "Projects", at: 51.7 },
   { id: "trophies", label: "Trophies", at: 73 },
   { id: "belle", label: "La belle", at: 86 },
   { id: "contact", label: "Contact", at: END },
 ];
 /** Where the "next" button rests, and what it says on the way there. */
 export const BEATS: [number, string][] = [
-  [0, ""], [8.2, "Enter the arena"], [18.4, "First touch"], [33, "Second touch"], [38.2, "Previous job"], [50, "Third touch"], [55, "Next project"],
+  [0, ""], [8.2, "Enter the arena"], [18.4, "First touch"], [33, "Second touch"], [38.2, "Previous job"], [51.7, "Third touch"], [55, "Next project"],
   [60, "Next project"], [73, "Fourth touch"], [78, "More trophies"], [86, "Fifth touch"], [END, "To the podium"],
 ];
 
@@ -30,12 +30,24 @@ export const WINDOWS: Record<CardId, [number, number]> = {
   kit: [16.4, 21.6],
   kotsovolos: [31.6, 35.4],
   logicea: [36.4, 40.4],
-  p0: [48.4, 52.4],
+  p0: [48.4, 52.7],
   p1: [53.4, 57.4],
   p2: [58.4, 62.6],
   trophies: [70.4, 79.2],
   belle: [84.4, 87.6],
   contact: [103.8, 999],
+};
+
+/** Words that stand in the hall: [in from, in until, out from, out until]. */
+export type WordId = "title" | "about" | "p0" | "p1" | "p2" | "win" | "talk";
+export const WORDS: Record<WordId, [number, number, number, number]> = {
+  title: [-9, -8, 3.6, 6.4],
+  about: [16.2, 18.2, 21.4, 23.2],
+  p0: [47.6, 50, 52.5, 53.8],
+  p1: [53, 55, 57.2, 58.6],
+  p2: [58, 60, 62.2, 63.6],
+  win: [92.5, 94.6, 96.4, 98],
+  talk: [101.8, 104.6, 999, 1000],
 };
 
 type Key = { t: number; x: number; p: PoseName; e?: Ease; /** footwork steps taken on the way here */ s?: number; tw?: Partial<Pose> };

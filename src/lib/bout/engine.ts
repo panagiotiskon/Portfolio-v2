@@ -4,14 +4,15 @@ import { Arena, Confetti, type Milestones } from "./arena";
 import { Courtside } from "./courtside";
 import { Crowd } from "./crowd";
 import { Duel, DUEL_X, type DuelState, type Line } from "./duel";
+import type { Kit } from "./kit";
 import { CAST, Fencer, Shatter, type Acting, type Target } from "./fencer";
 import { bump, clamp, lerp, ss } from "./math";
 import { depthMaterial, U } from "./materials";
 import { POSES } from "./poses";
 import { Post } from "./post";
-import { Field, Network, Star, Trail } from "./setpieces";
+import { Field, Letters, Network, Sparks, Star, Trail, type Sign } from "./setpieces";
 import { disposeTextures, setFonts, tifo } from "./textures";
-import { bugAt, camAt, END, HITS, lampAt, moodAt, panosAt, refAt, scoreAt } from "./timeline";
+import { bugAt, camAt, END, HITS, lampAt, moodAt, panosAt, refAt, scoreAt, WORDS, type WordId } from "./timeline";
 
 export type HitEvent = "panos" | "bug" | "parry" | "win";
 export type Label = "mask" | "sabre" | "glove" | "jacket" | "cord" | "pin";
@@ -24,6 +25,7 @@ export type Frame = {
   speed: number;
 };
 type Options = {
+  kit: Kit;
   milestones: Milestones;
   fonts: { pixel: string; vt: string };
   reduced: boolean;
@@ -38,6 +40,16 @@ const EVENTS: [number, HitEvent][] = [
   [HITS.b3, "bug"], [HITS.t4, "panos"], [HITS.b4, "bug"], [90.3, "parry"], [HITS.t5, "win"],
 ];
 const REFZ = -3.1;
+/** The lettering in the hall. */
+const SIGNS: Record<WordId, Sign> = {
+  title: { lines: ["FENCE", "THE BUG"], at: [0, 4.02, -0.4], h: 0.78, color: "#22d865", top: "#a6ffc4" },
+  about: { lines: ["FULL", "STACK"], at: [-0.35, 2.15, 2.5], yaw: Math.PI, h: 0.72, color: "#22d865", top: "#a6ffc4" },
+  p0: { lines: ["myField"], at: [1.2, 1.5, -5.2], h: 1.5, color: "#ff7a2e", top: "#ffd0a0", tall: { at: [2.2, 1.4, -5], s: 0.72 } },
+  p1: { lines: ["FencingRef"], at: [-0.35, 2.42, -2.4], h: 0.45, color: "#ffb21f", top: "#fff0b8", tall: { at: [-1.15, 2.75, -2.4], s: 0.62 } },
+  p2: { lines: ["ConnectIn"], at: [0.4, 5.2, -10.2], h: 1.35, color: "#3cc4d8", top: "#d6fbff" },
+  win: { lines: ["5-4"], at: [1.3, 2.45, -3], h: 1.35, color: "#ffb21f", top: "#fff0b8" },
+  talk: { lines: ["LET'S", "TALK"], at: [2.6, 4.6, -4.6], h: 1.3, color: "#ff9a1f", top: "#ffe08a", tall: { at: [-1.3, 6.1, -4.6], s: 0.62 } },
+};
 
 export class Bout {
   T = 0;
@@ -49,12 +61,12 @@ export class Bout {
 
   private r: THREE.WebGLRenderer;
   private scene = new THREE.Scene();
-  private post = new Post();
+  private post: Post;
   private arena: Arena;
   private crowd: Crowd;
-  private panos = new Fencer("panos", { shadows: true, mirror: true });
-  private bug = new Fencer("bug", { shadows: true, mirror: true });
-  private ref = new Fencer("referee", { shadows: true });
+  private panos: Fencer;
+  private bug: Fencer;
+  private ref: Fencer;
   private ghosts: { f: Fencer; back: number }[] = [];
   private shatter = new Shatter();
   private confetti: Confetti;
@@ -63,6 +75,10 @@ export class Bout {
   private trailP = new Trail("#3cff7a");
   private trailB = new Trail("#ff3b4e");
   private courtside = new Courtside();
+  private words: { id: WordId; w: Letters }[];
+  private sparks = new Sparks();
+  /** When blades last met in the duel, on the clock of the hall. */
+  private clash = -9;
   private duel: Duel | null = null;
   private star = new Star("#ffc94a", "#ffffff", 100);
   private starR = new Star("#ff3b4e", "#ffe0e4", 102);
@@ -76,6 +92,7 @@ export class Bout {
   private h = 1;
   private dpr = 1;
   private maxDpr: number;
+  private samples: number;
   private retroK = 0;
   private px = 0;
   private py = 0;
@@ -93,20 +110,25 @@ export class Bout {
     this.r = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: "high-performance", stencil: false, depth: false });
     this.r.outputColorSpace = THREE.LinearSRGBColorSpace; // colours are authored in display space
     this.r.autoClear = true;
+    this.post = new Post(this.r.extensions.has("EXT_color_buffer_float") || this.r.extensions.has("EXT_color_buffer_half_float"));
+    this.panos = new Fencer("panos", o.kit, { shadows: true, mirror: true });
+    this.bug = new Fencer("bug", o.kit, { shadows: true, mirror: true });
+    this.ref = new Fencer("referee", o.kit, { shadows: true });
     this.maxDpr = o.low ? 1.5 : 2;
+    this.words = (Object.keys(SIGNS) as WordId[]).map((id, i) => ({ id, w: new Letters(SIGNS[id], 104 + i) }));
+    this.samples = o.low ? 0 : (window.devicePixelRatio || 1) > 1.4 ? 2 : 4;
     this.arena = new Arena(o.milestones);
     this.crowd = new Crowd(o.low ? 0.6 : 1);
     this.net = new Network(this.crowd.heads);
     this.confetti = new Confetti(o.low ? 350 : 800);
     for (const [kind, back] of [["panos", 0.45], ["panos", 0.95], ["bug", 0.45], ["bug", 0.95]] as const) {
-      const f = new Fencer(kind, { ghost: 0.62 });
-      f.tint(kind === "panos" ? "#3cff7a" : "#ff3b4e", 0.75);
+      const f = new Fencer(kind, o.kit, { ghost: kind === "panos" ? "#3cff7a" : "#ff3b4e" });
       f.group.visible = false;
       this.ghosts.push({ f, back });
     }
     this.scene.add(
       this.arena.group, this.crowd.group, this.courtside.group, this.panos.group, this.bug.group, this.ref.group, this.shatter.mesh, this.confetti.mesh,
-      this.field.group, this.net.group, this.trailP.mesh, this.trailB.mesh, this.star.group, this.starR.group, ...this.ghosts.map((g) => g.f.group),
+      this.field.group, this.net.group, this.trailP.mesh, this.trailB.mesh, this.star.group, this.starR.group, this.sparks.mesh, ...this.words.map((w) => w.w.mesh), ...this.ghosts.map((g) => g.f.group),
     );
     this.arena.podium.traverse((q) => q.layers.enable(CAST));
     this.sun.layers.set(CAST);
@@ -124,7 +146,7 @@ export class Bout {
     this.dpr = Math.min(this.dpr, Math.sqrt(cap / (w * h)));
     this.r.setPixelRatio(this.dpr);
     this.r.setSize(w, h, false);
-    this.post.setSize(Math.floor(w * this.dpr), Math.floor(h * this.dpr));
+    this.post.setSize(Math.floor(w * this.dpr), Math.floor(h * this.dpr), this.samples);
   }
 
   start() {
@@ -151,8 +173,9 @@ export class Bout {
     if (ms > 24) this.slow++;
     else this.ok++;
     if (this.slow + this.ok < 90) return;
-    if (this.slow > 45 && this.maxDpr > 0.75) {
-      this.maxDpr = Math.max(0.75, Math.min(this.maxDpr, this.dpr) * 0.8);
+    if (this.slow > 45 && (this.samples || this.maxDpr > 0.75)) {
+      if (this.samples) this.samples = 0;
+      else this.maxDpr = Math.max(0.75, Math.min(this.maxDpr, this.dpr) * 0.8);
       this.resize(this.w, this.h);
     }
     this.slow = this.ok = 0;
@@ -168,6 +191,7 @@ export class Bout {
     this.T = this.target = 88.6;
     this.duel = new Duel((s, event) => {
       if (event === "parry" || event === "touch") {
+        if (event === "parry") this.clash = this.time;
         this.shake = event === "parry" ? 0.55 : 0.9;
         this.impact = event === "parry" ? 0.6 : 0.35;
         this.cheer = Math.max(this.cheer, 0.45);
@@ -294,6 +318,7 @@ export class Bout {
       });
     this.shatter.update((T - HITS.t5 - 0.16) * 0.62, new THREE.Vector3(s.B.x + 0.1, 0, 0));
     this.ref.update(refAt(T).pose, { x: 0, y: -0.34, z: REFZ, yaw: -Math.PI / 2 }, null, time);
+    this.ref.group.visible = Math.hypot(this.cam.position.x, this.cam.position.z - REFZ) > 2.3;
     const study = bump(53, 54.2, 57.2, 58, T);
     for (const g of this.ghosts) {
       g.f.group.visible = study > 0.05;
@@ -328,7 +353,21 @@ export class Bout {
     this.star.update(sp * 0.42, parry ? this.panos.kit.sabre.clone() : this.panos.tip.clone().lerp(s.aimP, 0.35), this.cam, T * 0.4);
     this.starR.update(Math.max(pop(HITS.b1, 0.9), pop(HITS.b2, 0.9), pop(HITS.t3, 1.8), pop(HITS.b3, 0.9), pop(HITS.b4, 0.9)) * 0.32, this.bug.tip, this.cam, -T * 0.4);
 
+    // sparks where steel meets steel, and where he lands
+    if (this.time - this.clash < 1.1) this.sparks.update(this.time - this.clash, this.panos.kit.sabre, "#ff9a2e");
+    else {
+      const h = [HITS.t1, 29.4, HITS.t2, HITS.t3, HITS.t4, 90.3, HITS.t5].filter((x) => T >= x).pop() ?? 999;
+      const age = T - h;
+      if (age >= 0 && age < 1.1 && !this.o.reduced) {
+        const q = this.place(h), at = new THREE.Vector3(), base = new THREE.Vector3();
+        this.panos.tipAt(q.p, q.P, q.aimP, at, base);
+        if (h === 29.4 || h === 90.3) at.lerp(base, 0.45);
+        this.sparks.update(age, at, h === 29.4 || h === 90.3 ? "#ff9a2e" : "#3cff7a");
+      } else this.sparks.update(-1, U.uCam.value, "#fff");
+    }
+
     // ---- set pieces
+    for (const { id, w } of this.words) w.update(bump(...WORDS[id], T), time, this.o.reduced, clamp((1.25 - this.w / this.h) / 0.75));
     const cu0 = this.crowd.uniforms;
     this.field.update(bump(47.8, 50.4, 52.4, 53.6, T), ss(49, 52, T), time);
     this.net.update(bump(58, 61, 62.2, 63.2, T), time);
@@ -342,7 +381,7 @@ export class Bout {
     this.arena.cube.visible = T > 3 && (T < 70.8 || T > 80);
     this.arena.banners.visible = T > 62;
     this.arena.cube.position.y = 8.4 + 7 * Math.max(bump(31, 32.6, 40.6, 42, T), bump(58, 60, 62.4, 63.6, T), ss(97, 101, T));
-    cu0.uBase.value.setScalar(lerp(1.05, 1, ss(2.6, 6, T)));
+    cu0.uBase.value.setScalar(lerp(0.55, 1, ss(2.6, 6, T)));
 
     // ---- crowd
     const cu = this.crowd.uniforms;
@@ -363,6 +402,24 @@ export class Bout {
       cu.uTifoB.value = tifo("greece");
       cu.uTifo.value.set(0, party, 0);
     }
+
+    // ---- the floor answers every touch
+    const rings: [number, number, string][] = [];
+    for (const [t, e] of EVENTS) if (T >= t && T - t < 2.4) rings.push([t, e === "parry" ? 0.55 : e === "win" ? 1.6 : 1, e === "parry" ? "#ffc94a" : e === "bug" ? "#ff3b4e" : "#3cff7a"]);
+    for (let i = 0; i < 3; i++) {
+      const g = rings[rings.length - 1 - i];
+      const v = U.uRing.value[i];
+      if (!g || this.o.reduced) { v.w = 0; continue; }
+      const q = this.place(g[0]);
+      v.set(g[2] === "#ff3b4e" ? q.P.x : g[2] === "#ffc94a" ? (q.P.x + q.B.x) / 2 : q.B.x, 0, T - g[0], g[1]);
+      U.uRingCol.value[i].set(g[2]);
+    }
+    const flash = (hs: number[]) => Math.max(...hs.map((h) => bump(h, h + 0.08, h + 0.7, h + 2.2, T)));
+    const led = this.arena.ledU;
+    led.uSide.value.set(flash([HITS.t1, HITS.t2, HITS.t3, HITS.t4, HITS.t5]), flash([HITS.b1, HITS.b2, HITS.t3, HITS.b3, HITS.b4]));
+    const mid2 = (p: { ff: readonly number[]; bf: readonly number[] }) => (p.ff[0] + p.bf[0]) / 2;
+    led.uFeet.value.set(s.P.x + mid2(s.p), gone ? 99 : s.B.x - mid2(s.b), T > 99 ? 0 : 1, 0);
+    cu.uSweep.value = this.o.reduced ? 0.3 : 0.55 + this.cheer * 0.9;
 
     // ---- light
     U.uTime.value = time;
@@ -420,6 +477,7 @@ export class Bout {
     u.uFocus.value.set(clamp(f.x * 0.5 + 0.5, 0.2, 0.8), clamp(f.y * 0.5 + 0.5, 0.2, 0.8));
     u.uFade.value = this.fade;
     u.uVig.value = 0.45 + 0.4 * bump(83, 84.4, 91.4, 92, T);
+    this.post.zoom = this.o.reduced ? 0 : clamp(this.impact * 0.9 + rush * clamp(Math.abs(speed)) * 0.35);
     this.post.render(this.r, this.scene, this.cam);
 
     this.o.onFrame({ T, score, lamp, speed, at: this.label });

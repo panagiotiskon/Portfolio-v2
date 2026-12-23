@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { DuelState, Line } from "@/lib/bout/duel";
 import { STOPS, type CardId } from "@/lib/bout/timeline";
-import { BOUT, EXP, LINKS, PROJECTS, VICTORY_PITCH } from "@/lib/en-garde/content";
+import { BOUT, EXP, LINKS, PROJECTS } from "@/lib/en-garde/content";
 import { SITE } from "@/lib/site";
 import { useBout } from "./useBout";
 import "./bout.css";
@@ -87,7 +87,6 @@ export default function BoutStage({ children }: { children: ReactNode }) {
     <>
       <button type="button" className="btn btn-sm" aria-pressed={sound} onClick={toggleSound}>Sound</button>
       <button type="button" className="btn btn-sm" aria-pressed={retro} onClick={toggleRetro}>8-bit</button>
-      <button type="button" className="btn btn-sm" onClick={wave}>Wave</button>
     </>
   );
 
@@ -124,38 +123,37 @@ export default function BoutStage({ children }: { children: ReactNode }) {
             </header>
 
             <div className={`title ${hud.title ? "" : "off"}`} inert={!hud.title}>
-              <h1><small>{SITE.name}</small>Fence the Bug</h1>
+              {/* the big lettering stands in the hall itself: see SIGNS in engine.ts */}
+              <h1><span className="sr-only">Fence the Bug. </span>{SITE.name}</h1>
               <p>{BOUT.hook}</p>
             </div>
 
-            <Cap on={on("kit")} accent="var(--color-lime)" tag={<><span>1st touch</span><span>About</span></>}>
+            <Cap on={on("kit")} accent="var(--color-lime)" tag="About">
               <h2>{BOUT.kit.title}</h2>
               <p>{BOUT.kit.body}</p>
               <ul className="sr-only">{Object.values(BOUT.kit.labels).map((x) => <li key={x}>{x}</li>)}</ul>
             </Cap>
             {EXP.slice(0, 2).map((e, i) => (
-              <Cap key={e.company} on={on(i ? "logicea" : "kotsovolos")} accent={e.accent} tag={<><span>2nd touch</span><span>{e.dates}</span></>}>
-                <h2>{e.company}</h2>
+              <Cap key={e.company} on={on(i ? "logicea" : "kotsovolos")} accent={e.accent} tag={e.dates}>
+                <h2>{e.company.split(" · ")[0]}</h2>
                 <p className="sub">{e.role}</p>
                 <p>{BOUT.jobs[i]}</p>
               </Cap>
             ))}
             {PROJECTS.slice(0, 3).map((p, i) => (
-              <Cap key={p.title} on={on(`p${i}` as CardId)} side={i === 1 ? "right" : undefined} accent={p.accent} tag={<><span>3rd touch</span><span>Project {i + 1} of 3</span></>}>
-                <h2>{p.title}</h2>
-                <p>{BOUT.projects[i]}</p>
-                <ul className="chips">{p.chips.map((c) => <li key={c}>{c}</li>)}</ul>
+              <Cap key={p.title} on={on(`p${i}` as CardId)} side={i === 1 ? "right" : undefined} accent={p.accent} tag={`Project ${i + 1} of 3`}>
+                <h2 className="sr-only">{p.title}</h2>
+                <p className="big">{BOUT.projects[i]}</p>
                 <div className="row">
                   {p.live && <a className="btn btn-go" href={p.live} target="_blank" rel="noopener">Open it</a>}
                   {p.src && <a className="btn" href={p.src} target="_blank" rel="noopener">Source</a>}
                 </div>
               </Cap>
             ))}
-            <Cap on={on("trophies")} side="mid" accent="var(--color-gold)" tag={<><span>4th touch</span><span>Trophies</span></>}>
+            <Cap on={on("trophies")} side="mid" accent="var(--color-gold)" tag="Trophies">
               <h2>{BOUT.trophies.title}</h2>
-              <p>{BOUT.trophies.body}</p>
             </Cap>
-            <Cap on={belle} side="mid" accent="var(--color-crimson-hi)" tag={<><span>La belle</span><span>4–4</span></>}>
+            <Cap on={belle} side="mid" accent="var(--color-crimson-hi)" tag="La belle">
               <h2>{BOUT.belle.title}</h2>
               <p>{BOUT.belle.body}</p>
               <div className="row">
@@ -164,9 +162,8 @@ export default function BoutStage({ children }: { children: ReactNode }) {
               </div>
             </Cap>
             {duel.phase === "live" && <Duel s={duel.s} parry={parry} watch={watch} />}
-            <Cap on={on("contact")} side="right" accent="var(--color-lime)" tag={<><span>Victory</span><span>5–4</span></>}>
+            <Cap on={on("contact")} side="right" accent="var(--color-lime)" tag="Contact">
               <h2>{duel.phase === "won" ? "Your parries. His touch." : "He wins. The Bug is fixed."}</h2>
-              <p>{VICTORY_PITCH}</p>
               <div className="row">
                 <a className="btn btn-go" href={`mailto:${LINKS.email}`}>Email me</a>
                 <CopyEmail />

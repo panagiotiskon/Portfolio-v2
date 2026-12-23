@@ -3,6 +3,7 @@
 import * as THREE from "three";
 import { clamp, hash, ss } from "./math";
 import { light, toon } from "./materials";
+import { canvas, pixelFont } from "./textures";
 
 type Plot = { x: number; z: number; w: number; d: number; n: number };
 
@@ -86,7 +87,7 @@ export class Field {
       sheet,
       light(
         `uniform float uA; void main(){ float a = (.16 + .5 * smoothstep(.93, 1., vUv2.y) + .12 * step(.8, fract(vUv2.y * 14. - uTime * 1.2))) * uA;
-         a = floor(a * 8. + bayer4(gl_FragCoord.xy / uCell)) / 8.; o0 = vec4(vec3(1., .6, .3) * a, a * .5); o1 = vec4(0.); }`,
+         o0 = vec4(vec3(1., .6, .3) * a, a * .5); o1 = vec4(0.); }`,
         this.scanU,
       ),
     );
@@ -241,19 +242,20 @@ export class Trail {
       g,
       light(
         `uniform vec3 uCol; uniform float uA; void main(){
-           // a slash: solid ink-edged colour, white along the point, tapering and breaking up behind
+           // a ribbon of light: white at the point, colour behind it, fine strands towards the tail
            float x = 1. - (1. - vUv2.x) * uA;
-           if (vUv2.y < .12 + x * .92) discard;
-           if (1.25 - x * 1.15 < bayer4(gl_FragCoord.xy / uCell)) discard;
-           float hot = step(.8 + x * .2, vUv2.y);
-           o0 = vec4(mix(uCol, vec3(1.), hot), .55); o1 = vec4(.985, .5, .5, .55); }`,
+           float body = smoothstep(.05 + x * .95, 1., vUv2.y);
+           float strand = .55 + .45 * sin(vUv2.y * 46. + x * 5.);
+           float a = pow(body, 1.5) * pow(1. - x, 1.2) * mix(1., strand, x);
+           if (a < .14) discard;
+           float hot = smoothstep(.86, .99, vUv2.y) * (1. - x);
+           o0 = vec4(uCol * a * 1.35 + vec3(1.) * hot * 1.2, a * .75); o1 = vec4(0.); }`,
         this.u,
+        undefined,
+        true,
       ),
     );
-    const m = this.mesh.material as THREE.ShaderMaterial;
-    m.transparent = false;
-    m.depthWrite = true;
-    m.blending = THREE.NoBlending;
+    this.mesh.renderOrder = 24;
     this.mesh.frustumCulled = false;
   }
   /** `sample(k)` gives tip and base at step k into the past. */
@@ -299,5 +301,111 @@ export class Star {
     this.group.rotateZ(roll);
     this.group.translateZ(0.35);
     this.group.scale.setScalar(s);
+  }
+}
+
+export type Sign = { lines: string[]; at: [number, number, number]; yaw?: number; /** height of a letter in metres */ h: number; color: string; top?: string; /** place and scale on a phone held upright */ tall?: { at: [number, number, number]; s: number } };
+
+/** Big lettering that stands in the hall, one cube for every pixel of the font. It flies together and apart. */
+export class Letters {
+  readonly mesh: THREE.InstancedMesh;
+  private cells: { x: number; y: number; d: number; from: THREE.Vector3; spin: THREE.Vector3 }[] = [];
+  private cell: number;
+  constructor(private sign: Sign, id: number) {
+    const cell = (this.cell = sign.h / 7);
+    const colours: THREE.Color[] = [];
+    const lo = new THREE.Color(sign.color), hi = new THREE.Color(sign.top ?? sign.color);
+    const rows = sign.lines.length;
+    sign.lines.forEach((text, r) => {
+      const w = text.length * 8, S = 6;
+      const [, g] = canvas(w * S, 10 * S);
+      g.font = pixelFont(8 * S);
+      g.textBaseline = "alphabetic";
+      g.fillStyle = "#fff";
+      g.fillText(text, 0, 8 * S);
+      const d = g.getImageData(0, 0, w * S, 10 * S).data;
+      for (let y = 0; y < 10; y++)
+        for (let x = 0; x < w; x++) {
+          if (d[((y + 0.5) * S * w * S + (x + 0.5) * S) * 4 + 3] < 120) continue;
+          const n = this.cells.length;
+          const px = (x - w / 2 + 1) * cell, py = ((rows - 1) / 2 - r) * cell * 9.6 + (4.5 - y) * cell;
+          const a = hash(n * 1.3) * 6.283, k = 1.5 + hash(n * 2.7) * 3.5;
+          this.cells.push({
+            x: px, y: py, d: ((x / w) * 0.55 + hash(n) * 0.25) * 1,
+            from: new THREE.Vector3(Math.cos(a) * k, -1 - hash(n * 3.1) * 3, Math.sin(a) * k), spin: new THREE.Vector3(hash(n) * 9, hash(n + 5) * 9, hash(n + 9) * 9),
+          });
+          colours.push(lo.clone().lerp(hi, clamp(1 - (y - 1) / 7)));
+        }
+    });
+    this.mesh = new THREE.InstancedMesh(new THREE.BoxGeometry(cell * 0.94, cell * 0.94, cell * 1.7), toon({ id, glow: 0.42, line: 0.6 }), this.cells.length);
+    colours.forEach((c, i) => this.mesh.setColorAt(i, c));
+    this.mesh.frustumCulled = false;
+    this.mesh.visible = false;
+    this.mesh.position.set(...sign.at);
+    this.mesh.rotation.y = sign.yaw ?? 0;
+  }
+  /** `a` 0 to 1: how far the word has come together. */
+  update(a: number, time: number, calm: boolean, tall: number) {
+    this.mesh.visible = a > 0.004;
+    if (!this.mesh.visible) return;
+    const t = this.sign.tall;
+    if (t) {
+      this.mesh.position.set(...this.sign.at).lerp(new THREE.Vector3(...t.at), tall);
+      this.mesh.scale.setScalar(1 + (t.s - 1) * tall);
+    }
+    const o = new THREE.Object3D();
+    this.cells.forEach((c, i) => {
+      const e = ss(0, 1, clamp((a * 1.8 - c.d) / 0.95));
+      const out = calm ? 0 : 1 - e;
+      const hop = calm ? 0 : Math.pow(Math.max(0, Math.sin(time * 1.5 - c.x / this.cell * 0.055)), 24) * this.cell * 0.9;
+      o.position.set(c.x + c.from.x * out, c.y + c.from.y * out + Math.sin(out * Math.PI) * 1.2 + hop * e, c.from.z * out + hop * e);
+      o.rotation.set(c.spin.x * out, c.spin.y * out, c.spin.z * out);
+      o.scale.setScalar(Math.max(0.0001, calm ? e : Math.min(1, e * 1.6)));
+      o.updateMatrix();
+      this.mesh.setMatrixAt(i, o.matrix);
+    });
+    this.mesh.instanceMatrix.needsUpdate = true;
+  }
+}
+
+/** Hot metal from a clash of blades: streaks that fall, bounce once and die. */
+export class Sparks {
+  readonly mesh: THREE.InstancedMesh;
+  private v: THREE.Vector3[] = [];
+  constructor(private n = 110) {
+    this.mesh = new THREE.InstancedMesh(
+      new THREE.BoxGeometry(1, 1, 1),
+      toon({ id: 98, glow: 0.9, line: 0 }),
+      n,
+    );
+    this.mesh.frustumCulled = false;
+    for (let i = 0; i < n; i++) {
+      const a = hash(i) * 6.283, u = hash(i + 0.4) * 2 - 0.7, s = 1.6 + Math.pow(hash(i + 0.8), 2) * 6.5;
+      this.v.push(new THREE.Vector3(Math.cos(a), u, Math.sin(a)).normalize().multiplyScalar(s));
+      this.mesh.setColorAt(i, new THREE.Color("#fff"));
+    }
+  }
+  /** `t`: seconds since the clash. */
+  update(t: number, at: THREE.Vector3, tint: string) {
+    this.mesh.visible = t >= 0 && t < 1.1;
+    if (!this.mesh.visible) return;
+    const o = new THREE.Object3D(), d = new THREE.Vector3(), x = new THREE.Vector3(1, 0, 0);
+    const c = new THREE.Color(), hot = new THREE.Color("#fff3c4"), cold = new THREE.Color(tint);
+    for (let i = 0; i < this.n; i++) {
+      const v = this.v[i], life = 0.35 + hash(i + 0.2) * 0.7, u = t / life;
+      const drag = (1 - Math.exp(-2.6 * t)) / 2.6;
+      const y = at.y + v.y * drag - 4.9 * t * t;
+      o.position.set(at.x + v.x * drag, y < 0.02 ? 0.02 - (y - 0.02) * 0.35 : y, at.z + v.z * drag);
+      d.set(v.x * Math.exp(-2.6 * t), v.y * Math.exp(-2.6 * t) - 9.8 * t, v.z * Math.exp(-2.6 * t));
+      const l = d.length();
+      o.quaternion.setFromUnitVectors(x, d.normalize());
+      const s = u >= 1 ? 0 : 1 - u * u;
+      o.scale.set(Math.max(0.0001, (0.02 + l * 0.034) * s), 0.0075 * s + 0.0001, 0.0075 * s + 0.0001);
+      o.updateMatrix();
+      this.mesh.setMatrixAt(i, o.matrix);
+      this.mesh.setColorAt(i, c.copy(hot).lerp(cold, clamp(u * 1.6)));
+    }
+    this.mesh.instanceMatrix.needsUpdate = true;
+    if (this.mesh.instanceColor) this.mesh.instanceColor.needsUpdate = true;
   }
 }

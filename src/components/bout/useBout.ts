@@ -4,6 +4,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { BoutAudio } from "@/lib/bout/audio";
 import type { DuelState, Line } from "@/lib/bout/duel";
 import type { Bout, Frame, Label } from "@/lib/bout/engine";
+import { loadKit } from "@/lib/bout/kit";
 import { BEATS, END, STOPS, tempo, WINDOWS, type CardId, type StopId } from "@/lib/bout/timeline";
 import { BOUT } from "@/lib/en-garde/content";
 
@@ -198,8 +199,15 @@ export function useBout() {
       window.location.reload();
     };
 
-    import("@/lib/bout/engine")
-      .then(async ({ Bout }) => {
+    Promise.all([
+      import("@/lib/bout/engine"),
+      loadKit({
+        bin: new URL("../../lib/bout/assets/kit.bin", import.meta.url).href,
+        panos: new URL("../../lib/bout/assets/face-panos.webp", import.meta.url).href,
+        referee: new URL("../../lib/bout/assets/face-referee.webp", import.meta.url).href,
+      }),
+    ])
+      .then(async ([{ Bout }, kit]) => {
         const css = getComputedStyle(document.documentElement);
         const pixel = css.getPropertyValue("--font-press-start").trim() || "monospace";
         const vt = css.getPropertyValue("--font-vt323").trim() || "monospace";
@@ -209,6 +217,7 @@ export function useBout() {
         if (dead) return;
         const low = window.matchMedia("(pointer: coarse)").matches || (navigator.hardwareConcurrency ?? 8) <= 4;
         const e = new Bout(cv, {
+          kit,
           milestones: BOUT.banners,
           fonts: { pixel, vt },
           reduced: mq.matches,

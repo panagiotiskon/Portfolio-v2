@@ -1,16 +1,17 @@
 // The rig and the three characters on it: Panagiotis, the Bug and the referee.
 import * as THREE from "three";
-import { Limb, Loft, merge, reach, Rod, type Stop } from "./loft";
+import type { Kit, PartName } from "./kit";
+import { curve, densify, Limb, Loft, merge, reach, Rod, type Stop } from "./loft";
 import { clamp, hash, lerp } from "./math";
-import { toon, type ToonOpts } from "./materials";
+import { light, toon, type ToonOpts } from "./materials";
 import type { Pose } from "./poses";
-import { face, gummyMap, jacketMap, maskMesh } from "./textures";
+import { gummyMap, jacketMap, legMap, maskMesh, sleeveMap } from "./textures";
 
 export type Kind = "panos" | "bug" | "referee";
 type Placement = { x: number; y?: number; z?: number; yaw: number };
 export type Target = THREE.Vector3 | null;
 /** What a pose does not cover: whip of the blade, the exploded kit, the Bug's mood. */
-export type Acting = { lag?: THREE.Vector3; explode?: number; shock?: number; wings?: number; squash?: number; grin?: boolean; look?: number };
+export type Acting = { lag?: THREE.Vector3; explode?: number; shock?: number; wings?: number; squash?: number; grin?: boolean; look?: number; gaze?: number };
 
 /** Layer that casts shadows onto the piste. */
 export const CAST = 1;
@@ -46,55 +47,26 @@ const TORSO: Record<Kind, Part[]> = {
   ],
 };
 
-/** A hand closed round a grip that runs along y. */
-function fist(k = 1) {
-  const parts: THREE.BufferGeometry[] = [];
-  const palm = new THREE.SphereGeometry(1, 12, 10);
-  palm.scale(0.03, 0.05, 0.036);
-  palm.translate(-0.026, -0.03, 0);
-  parts.push(palm);
-  for (let i = 0; i < 4; i++) {
-    const f = new THREE.TorusGeometry(0.03 - i * 0.0012, 0.0135, 7, 12, 4.1);
-    f.rotateX(Math.PI / 2);
-    f.rotateY(2.6);
-    f.translate(0.002, 0.008 - i * 0.0245, 0);
-    parts.push(f);
-  }
-  const thumb = new THREE.CapsuleGeometry(0.0135, 0.05, 4, 8);
-  thumb.rotateX(0.35);
-  thumb.translate(0.006, 0.022, 0.028);
-  parts.push(thumb);
-  const g = merge(parts);
-  g.scale(k, k, k);
-  return g;
-}
-/** A relaxed hand hanging along +y. */
-function openHand() {
-  const parts: THREE.BufferGeometry[] = [];
-  const palm = new THREE.SphereGeometry(1, 12, 10);
-  palm.scale(0.022, 0.052, 0.042);
-  palm.translate(0, 0.03, 0);
-  parts.push(palm);
-  for (let i = 0; i < 4; i++) {
-    const z = -0.03 + i * 0.02;
-    const l = [0.03, 0.038, 0.036, 0.026][i];
-    const a = new THREE.CapsuleGeometry(0.0115, l, 4, 7);
-    a.translate(0, l / 2, 0);
-    a.rotateZ(-0.35 - i * 0.06);
-    a.translate(0.004, 0.066, z);
-    const b = new THREE.CapsuleGeometry(0.0105, l * 0.8, 4, 7);
-    b.translate(0, l * 0.4, 0);
-    b.rotateZ(-1.05 - i * 0.08);
-    b.translate(0.004 + Math.sin(0.35) * l * 1.3, 0.066 + Math.cos(0.35) * l * 1.2, z);
-    parts.push(a, b);
-  }
-  const t = new THREE.CapsuleGeometry(0.013, 0.036, 4, 8);
-  t.rotateX(0.75);
-  t.rotateZ(-0.4);
-  t.translate(0.014, 0.036, 0.052);
-  parts.push(t);
-  return merge(parts);
-}
+const HT = [-0.34, -0.3, -0.2, -0.06, 0.06, 0.12];
+const HIP = { rx: curve(HT, [0.02, 0.12, 0.17, 0.176, 0.165, 0.1]), rz: curve(HT, [0.02, 0.1, 0.14, 0.15, 0.138, 0.1]) };
+
+/** Light in the shape of a body: bright at the edges, scan lines running up it. */
+const hologram = (hex: string, body: number) => {
+  const m = light(
+    `uniform vec3 uHolo; uniform float uBody; void main(){ float e = 1. - abs(dot(normalize(vN), normalize(vV)));
+      float a = pow(e, 1.5) * 1.25 + uBody + .09 * step(.6, fract(gl_FragCoord.y * .16 - uTime * 2.));
+      o0 = vec4(uHolo * a, a * .28); o1 = vec4(0.); }`,
+    { uHolo: { value: new THREE.Color(hex) }, uBody: { value: body } },
+    undefined,
+    true,
+  );
+  // dark glass: most of what is behind it is held back
+  m.blendDst = m.blendDstAlpha = THREE.ConstantAlphaFactor;
+  return m;
+};
+
+/** Where the spine of the Bug is cut into frames: heights above the hips in the sculpt. */
+const JELLY = { lo: -0.25, hi: 0.42, n: 9, head: 0.58, eye: 0.63 };
 
 export class Fencer {
   readonly group = new THREE.Group();
@@ -127,13 +99,17 @@ export class Fencer {
   private mouth: { grin: THREE.Object3D; oh: THREE.Object3D } | null = null;
   private pupils: THREE.Object3D[] = [];
   private bobbles: THREE.Object3D[] = [];
-  private faceMat: THREE.ShaderMaterial | null = null;
+  private eyes: THREE.Object3D[] = [];
+  private skull: { geo: THREE.BufferGeometry; rest: Float32Array; smile: Float32Array; k: number } | null = null;
+  private jelly: { geo: THREE.BufferGeometry; pos: Float32Array; nor: Float32Array } | null = null;
+  /** His own hand, when the glove has lifted off it. */
+  private bare: THREE.Object3D | null = null;
   private antennae: Limb[] = [];
-  private mats: THREE.ShaderMaterial[] = [];
   private d: { thigh: number; shin: number; upper: number; fore: number; spine: number; sh: number; hip: number };
   private cord: Rod | null = null;
 
-  constructor(readonly kind: Kind, private opt: { ghost?: number; shadows?: boolean; mirror?: boolean } = {}) {
+  /** `ghost`: a hologram in this colour, built from fewer rings. */
+  constructor(readonly kind: Kind, private art: Kit, private opt: { ghost?: string; shadows?: boolean; mirror?: boolean } = {}) {
     const bug = kind === "bug", me = kind === "panos";
     this.d = bug
       ? { thigh: 0.41, shin: 0.43, upper: 0.35, fore: 0.35, spine: 0.5, sh: 0.22, hip: 0.15 }
@@ -141,47 +117,72 @@ export class Fencer {
     this.group.add(this.body);
 
     const skin = this.skins(kind);
-    this.legF = this.limb(skin.leg, 10);
-    this.legB = this.limb(skin.leg, me ? 10 : 12);
-    this.armW = this.limb(skin.arm, 14, me ? 1 : 0);
-    this.armO = this.limb(skin.arm, 15, me ? 1 : 0);
+    const fine = !this.opt.ghost;
+    this.legF = this.limb(skin.leg, 10, { map: me ? legMap() : null, seed: 0.4 });
+    this.legB = this.limb(skin.leg, me ? 10 : 12, { map: me ? legMap() : null, seed: 2.3 });
+    this.armW = this.limb(skin.arm, 14, { map: me ? sleeveMap() : null, seed: 1.1 });
+    this.armO = this.limb(skin.arm, 15, { map: me ? sleeveMap() : null, seed: 3.7 });
 
-    this.stops = TORSO[kind];
-    const collar = me ? 0.985 : 9;
-    this.torso = new Loft(
-      this.stops.length, 28, undefined,
-      (i, u) => {
-        const t = this.stops[i].t;
-        if (me) return col(t > 1.121 ? SKIN : t > collar ? WHITE : "#ffffff");
-        if (kind === "referee") {
+    if (bug) {
+      const src = art.parts["bug-body"];
+      const geo = src.clone();
+      this.jelly = { geo, pos: src.attributes.position.array as Float32Array, nor: src.attributes.normal.array as Float32Array };
+      this.mesh(geo, { id: 34, jelly: 1, map: gummyMap(), vertexColors: true }, this.body);
+      this.stops = [];
+      this.torso = new Loft(2, 3);
+    } else {
+      const rough = TORSO[kind];
+      const ts = fine ? densify(rough.map((s) => s.t), 0.026) : rough.map((s) => s.t);
+      const order = rough.map((_, i) => i);
+      // the turned-under hem runs down before it runs up, so the curve reads by index
+      const rx = curve(order, rough.map((s) => s.rx)), rz = curve(order, rough.map((s) => s.rz));
+      const where = (k: number) => {
+        // position of ring k between the authored rings
+        let seen = -1;
+        for (let i = 0, j = 0; i < rough.length; i++) {
+          const next = i + 1 < rough.length && fine ? Math.max(1, Math.ceil((rough[i + 1].t - rough[i].t) / 0.026)) : 1;
+          if (k < j + next) { seen = i + (k - j) / next; break; }
+          j += next;
+        }
+        return seen < 0 ? rough.length - 1 : seen;
+      };
+      this.stops = ts.map((t, k) => ({ t, rx: rx(where(k)), rz: rz(where(k)) }));
+      const collar = me ? 0.985 : 9;
+      this.torso = new Loft(
+        this.stops.length, fine ? 44 : 20, undefined,
+        (i, u) => {
+          const t = this.stops[i].t;
+          if (me) return col(t > 1.121 ? SKIN : t > collar ? WHITE : "#ffffff");
           const f = Math.abs(u - 0.25);
-          if (t > 1.065) return col("#c98d68");
+          if (t > 1.065) return col("#cf9670");
           if (t > 0.98) return col(WHITE);
           if (t > 0.15 && f < 0.035 + (t - 0.15) * 0.09) return col(f < 0.02 ? "#c8102e" : WHITE);
           return col("#3a3768");
-        }
-        return col("#ffffff");
-      },
-      this.stops.map((s) => (bug ? (s.t + 0.42) / 1.54 : (s.t + 0.15) / 1.15)),
-    );
-    this.mesh(this.torso.geo, { id: bug ? 34 : 16, vertexColors: true, metal: me ? 0.45 : 0, jelly: bug ? 1 : 0, map: me ? jacketMap() : bug ? gummyMap() : null }, this.body);
-    if (!bug) {
-      this.hips = new Loft(6, 20, undefined, () => col(me ? WHITE : "#2b2a4c"));
+        },
+        // the neck borrows a plain patch of the print
+        this.stops.map((s) => (s.t > 1.121 ? 0.45 : (s.t + 0.15) / 1.15)),
+      );
+      this.mesh(this.torso.geo, { id: 16, vertexColors: true, metal: me ? 0.12 : 0, map: me ? jacketMap() : null }, this.body);
+      this.hips = new Loft(fine ? 16 : 6, fine ? 32 : 16, undefined, () => col(me ? WHITE : "#2b2a4c"));
       this.mesh(this.hips.geo, { id: 10, vertexColors: true }, this.body);
     }
 
-    this.footF = this.shoe(skin.shoe, skin.sole, me);
-    this.footB = this.shoe(skin.shoe, skin.sole, me);
-    this.mesh(kind === "referee" ? openHand() : fist(bug ? 1.4 : 1.06), { color: skin.glove, id: 22, line: 0.5 }, this.handW);
-    this.mesh(bug ? fist(1.35) : openHand(), { color: me ? SKIN : skin.glove, id: 23, line: 0.5 }, this.handO);
+    this.footF = this.part(bug ? "bug-shoe" : me ? "shoe" : "ref-shoe", { id: 18, jelly: bug ? 0.35 : 0 });
+    this.footB = this.part(bug ? "bug-shoe" : me ? "shoe" : "ref-shoe", { id: 19, jelly: bug ? 0.35 : 0 });
+    this.body.add(this.footF, this.footB);
+    this.handW.add(this.part(bug ? "bug-fist" : me ? "glove" : "ref-hand", { id: 22, line: 0.7, skin: me || bug ? 0 : 1 }));
+    this.handO.add(this.part(bug ? "bug-hand" : me ? "hand" : "ref-hand", { id: 23, line: 0.7, skin: bug ? 0 : 1 }));
     this.body.add(this.handW, this.handO, this.headG, this.maskG, this.sabre);
     if (me) {
-      this.manHead("calm", "#1c1622");
+      if (fine) this.body.add((this.bare = this.part("hand", { id: 23, line: 0.7, skin: 1 })));
+      this.manHead("panos-head", "panos-hair", art.faces.panos, "#2a160e");
       this.maskShape("#ffffff", WHITE, maskMesh(), 0.156);
-      this.cord = new Rod(16, () => 0.0085, 6);
-      this.mesh(this.cord.loft.geo, { id: 30, color: "#ffc94a" }, this.body);
+      if (fine) {
+        this.cord = new Rod(24, () => 0.0085, 6);
+        this.mesh(this.cord.loft.geo, { id: 30, color: "#ffc94a", metal: 0.5 }, this.body);
+      }
     }
-    if (kind === "referee") this.manHead("ref", "#8d8aa8");
+    if (kind === "referee") this.manHead("referee-head", "referee-hair", art.faces.referee, "#3c4a68");
     if (bug) this.bugParts();
     if (kind !== "referee") this.buildSabre(bug);
   }
@@ -204,9 +205,9 @@ export class Fencer {
     if (kind === "referee") {
       const s = "#3a3768", tr = "#2b2a4c";
       return {
-        leg: [{ t: 0, r: 0.098, c: tr }, { t: 0.5, r: 0.09, c: tr }, { t: 1, r: 0.072, c: tr }, { t: 1.5, r: 0.068, c: tr }, { t: 1.93, r: 0.074, c: tr }, { t: 1.98, r: 0.076, c: tr }, { t: 2, r: 0.05, c: tr }] as Stop[],
+        leg: [{ t: 0, r: 0.098, c: tr, f: 0.6 }, { t: 0.5, r: 0.09, c: tr, f: 1 }, { t: 1, r: 0.074, c: tr, f: 1 }, { t: 1.5, r: 0.068, c: tr, f: 1 }, { t: 1.93, r: 0.072, c: tr, f: 1 }, { t: 1.98, r: 0.076, c: tr }, { t: 2, r: 0.05, c: tr }] as Stop[],
         arm: [
-          { t: 0, r: 0.004, c: s }, { t: 0.02, r: 0.052, c: s }, { t: 0.1, r: 0.074, c: s }, { t: 0.5, r: 0.066, c: s }, { t: 0.92, r: 0.058, c: s }, { t: 1, r: 0.062, c: s }, { t: 1.1, r: 0.056, c: s }, { t: 1.82, r: 0.052, c: s }, { t: 1.84, r: 0.044, c: WHITE }, { t: 1.96, r: 0.042, c: WHITE }, { t: 2, r: 0.03, c: "#c98d68" },
+          { t: 0, r: 0.062, c: s }, { t: 0.1, r: 0.076, c: s, f: 0.4 }, { t: 0.5, r: 0.066, c: s, f: 1 }, { t: 1, r: 0.06, c: s, f: 1 }, { t: 1.82, r: 0.052, c: s, f: 0.6 }, { t: 1.84, r: 0.044, c: WHITE }, { t: 1.96, r: 0.042, c: WHITE }, { t: 2, r: 0.03, c: "#c98d68" },
         ] as Stop[],
         shoe: "#14122a", sole: "#0b0a17", glove: "#c98d68",
       };
@@ -215,24 +216,25 @@ export class Fencer {
     return {
       // loose breeches gathered under the knee, then long socks with a navy band
       leg: [
-        { t: 0, r: 0.112, c: w }, { t: 0.15, r: 0.12, c: w }, { t: 0.45, r: 0.11, c: w }, { t: 0.72, r: 0.092, c: w }, { t: 0.86, r: 0.088, c: w }, { t: 0.93, r: 0.081, c: w }, { t: 1, r: 0.089, c: w }, { t: 1.07, r: 0.08, c: w }, { t: 1.15, r: 0.084, c: w },
-        { t: 1.2, r: 0.074, c: w }, { t: 1.205, r: 0.062, c: NAVY }, { t: 1.27, r: 0.066, c: NAVY }, { t: 1.272, r: 0.067, c: w }, { t: 1.31, r: 0.07, c: w }, { t: 1.312, r: 0.07, c: NAVY },
+        { t: 0, r: 0.108, c: w, f: 0.6 }, { t: 0.15, r: 0.114, c: w, f: 1 }, { t: 0.45, r: 0.103, c: w, f: 1.2 }, { t: 0.72, r: 0.09, c: w, f: 1.2 }, { t: 1, r: 0.082, c: w, f: 1.2 }, { t: 1.12, r: 0.083, c: w, f: 1 },
+        { t: 1.19, r: 0.072, c: w, f: 0.3 }, { t: 1.205, r: 0.061, c: NAVY }, { t: 1.27, r: 0.066, c: NAVY }, { t: 1.272, r: 0.067, c: w }, { t: 1.31, r: 0.07, c: w }, { t: 1.312, r: 0.07, c: NAVY },
         { t: 1.36, r: 0.0715, c: NAVY }, { t: 1.362, r: 0.0715, c: w }, { t: 1.46, r: 0.069, c: w }, { t: 1.62, r: 0.057, c: w }, { t: 1.8, r: 0.045, c: w }, { t: 1.92, r: 0.042, c: w }, { t: 2, r: 0.044, c: w },
       ] as Stop[],
       // sleeve with folds at the elbow, then the glove's flared cuff over it
       arm: [
-        { t: 0, r: 0.004, c: a }, { t: 0.02, r: 0.05, c: a }, { t: 0.09, r: 0.076, c: a }, { t: 0.3, r: 0.074, c: a }, { t: 0.6, r: 0.066, c: a }, { t: 0.76, r: 0.063, c: a }, { t: 0.84, r: 0.068, c: a }, { t: 0.9, r: 0.06, c: a },
-        { t: 0.97, r: 0.069, c: a }, { t: 1.04, r: 0.06, c: a }, { t: 1.12, r: 0.066, c: a }, { t: 1.24, r: 0.059, c: a }, { t: 1.44, r: 0.054, c: a }, { t: 1.46, r: 0.074, c: cuff }, { t: 1.5, r: 0.075, c: cuff }, { t: 1.76, r: 0.05, c: cuff }, { t: 1.92, r: 0.04, c: cuff }, { t: 2, r: 0.038, c: cuff },
+        { t: 0, r: 0.066, c: a }, { t: 0.1, r: 0.08, c: a, f: 0.2 }, { t: 0.3, r: 0.075, c: a, f: 0.9 }, { t: 0.6, r: 0.067, c: a, f: 1 }, { t: 0.9, r: 0.063, c: a, f: 1 },
+        { t: 1.1, r: 0.062, c: a, f: 1 }, { t: 1.24, r: 0.058, c: a, f: 0.8 }, { t: 1.44, r: 0.054, c: a, f: 0.2 }, { t: 1.46, r: 0.074, c: cuff }, { t: 1.5, r: 0.075, c: cuff }, { t: 1.76, r: 0.05, c: cuff }, { t: 1.92, r: 0.04, c: cuff }, { t: 2, r: 0.038, c: cuff },
       ] as Stop[],
       shoe: "#f4f1fb", sole: "#2f62e8", glove: "#ffffff",
     };
   }
 
   private mesh(geo: THREE.BufferGeometry, o: ToonOpts, parent: THREE.Object3D) {
-    const m = toon({ ...o, holes: this.opt.ghost ?? 0, line: this.opt.ghost ? 0.5 : (o.line ?? 1) });
-    this.mats.push(m);
+    const ghost = this.opt.ghost;
+    const m = ghost ? hologram(ghost, o.glow ? 0.9 : 0.1) : toon(o);
     const mesh = new THREE.Mesh(geo, m);
     mesh.frustumCulled = false;
+    if (ghost) mesh.renderOrder = 18;
     parent.add(mesh);
     if (this.opt.shadows) {
       mesh.layers.enable(CAST);
@@ -245,41 +247,17 @@ export class Fencer {
     }
     return mesh;
   }
-
-  private limb(stops: Stop[], id: number, metal = 0) {
-    const l = new Limb(stops, 14);
-    this.mesh(l.loft.geo, { id, vertexColors: true, metal: metal * 0.45, jelly: this.kind === "bug" ? 0.8 : 0 }, this.body);
-    return l;
+  /** A sculpted part in a group of its own. */
+  private part(name: PartName, o: ToonOpts) {
+    const g = new THREE.Group();
+    this.mesh(this.art.parts[name], { vertexColors: true, ...o }, g);
+    return g;
   }
 
-  private shoe(c: string, sole: string, stripes: boolean) {
-    const g = new THREE.Group();
-    const s = new THREE.SphereGeometry(1, 20, 14);
-    const p = s.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i), y = p.getY(i), z = p.getZ(i);
-      // low toe, high heel tab, pinched arch
-      const h = y > 0 ? 0.044 + 0.052 * clamp(0.35 - x) : 0.036;
-      p.setXYZ(i, x * 0.15 + 0.048, Math.max(y, -0.62) * h + 0.044, z * (0.05 + 0.009 * x - 0.008 * Math.exp(-x * x * 8)));
-    }
-    s.computeVertexNormals();
-    this.mesh(s, { color: c, id: 18 }, g);
-    const b = new THREE.CylinderGeometry(1, 1, 0.024, 22);
-    const q = b.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < q.count; i++) q.setXYZ(i, q.getX(i) * 0.162 + 0.048, q.getY(i) + 0.013, q.getZ(i) * (0.056 + 0.008 * q.getX(i)));
-    this.mesh(b, { color: sole, id: 20 }, g);
-    if (stripes)
-      for (const z of [-1, 1])
-        for (let i = 0; i < 2; i++) {
-          const k = new THREE.BoxGeometry(0.016, 0.05, 0.008);
-          k.rotateZ(-0.5);
-          k.rotateX(z * 0.42);
-          k.translate(0.03 + i * 0.034, 0.054, z * 0.045);
-          this.mesh(k, { color: "#2f62e8", id: 19, line: 0.2 }, g);
-        }
-    if (this.kind === "bug") g.scale.set(1.22, 1.35, 1.45);
-    this.body.add(g);
-    return g;
+  private limb(stops: Stop[], id: number, o: { map?: THREE.Texture | null; seed?: number } = {}) {
+    const l = new Limb(stops, this.opt.ghost ? 10 : 22, !this.opt.ghost, o.seed);
+    this.mesh(l.loft.geo, { id, vertexColors: true, map: o.map, jelly: this.kind === "bug" ? 0.8 : 0 }, this.body);
+    return l;
   }
 
   private buildSabre(bug: boolean) {
@@ -297,17 +275,17 @@ export class Fencer {
     const bell = new THREE.SphereGeometry(0.082, 24, 10, 0, Math.PI * 2, 0, Math.PI * 0.44);
     bell.scale(1.04, 0.62, 0.92);
     bell.translate(0.02, 0.006, 0);
-    this.mesh(bell, { color: steel, id: 28, metal: 1.4, side: THREE.DoubleSide }, g);
+    this.mesh(bell, { color: steel, id: 28, metal: 1.5, side: THREE.DoubleSide }, g);
     const bow = new THREE.TorusGeometry(0.076, 0.009, 6, 18, Math.PI * 0.98);
     bow.rotateZ(-Math.PI / 2);
     bow.scale(0.98, 1.0, 3.2);
     bow.translate(0.012, -0.036, 0);
-    this.mesh(bow, { color: steel, id: 28, metal: 1.4 }, g);
+    this.mesh(bow, { color: steel, id: 28, metal: 1.5 }, g);
   }
 
   private maskShape(main: string, trim: string, map: THREE.Texture, r: number) {
     const g = this.maskG;
-    const s = new THREE.SphereGeometry(r, 32, 24);
+    const s = new THREE.SphereGeometry(r, 48, 36);
     const p = s.attributes.position as THREE.BufferAttribute;
     for (let i = 0; i < p.count; i++) {
       const x = p.getX(i) / r, y = p.getY(i) / r, z = p.getZ(i) / r;
@@ -317,7 +295,7 @@ export class Fencer {
       p.setXYZ(i, r * (x * keel + (y < 0 ? 0.12 * -y : 0)), r * y * 1.16 * jaw, r * z * (0.88 - (y < 0 ? 0.08 * -y : 0)));
     }
     s.computeVertexNormals();
-    this.mesh(s, { color: main, id: 40, map }, g);
+    this.mesh(s, { color: main, id: 40, map, metal: 0.35 }, g);
     const rim = new THREE.TorusGeometry(r * 1.02, r * 0.085, 8, 36);
     rim.scale(0.89, 1.22, 1);
     rim.rotateY(Math.PI / 2);
@@ -341,79 +319,64 @@ export class Fencer {
     this.mesh(bib, { color: trim, id: 43, side: THREE.DoubleSide }, g);
   }
 
-  private manHead(look: "calm" | "ref", hair: string) {
+  private manHead(head: PartName, hair: PartName, face: THREE.Texture, iris: string) {
     const g = this.headG;
-    const R = 0.114;
-    const s = new THREE.SphereGeometry(R, 36, 28);
-    const p = s.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < p.count; i++) {
-      const x = p.getX(i) / R, y = p.getY(i) / R, z = p.getZ(i) / R;
-      const low = clamp(-y - 0.1);
-      const front = clamp(x);
-      p.setXYZ(
-        i,
-        R * (x * (0.98 + 0.05 * front * low) + 0.06 * low - (x > 0 && y > -0.02 && y < 0.3 ? 0.03 * front : 0)),
-        R * y * (y < 0 ? 1.22 + 0.06 * front : 1.16),
-        R * z * 0.83 * (1 - low * 0.3) * (1 - Math.max(0, y - 0.5) * 0.12),
-      );
+    const src = this.art.parts[head];
+    const geo = src.clone();
+    const rest = src.attributes.position.array as Float32Array;
+    // a smile is the corners of the mouth going up and back, and the cheeks with them
+    const smile = new Float32Array(rest.length);
+    for (let i = 0; i < rest.length; i += 3) {
+      const [x, y, z] = [rest[i], rest[i + 1], rest[i + 2]];
+      if (x < 0.02) continue;
+      const near = (cy: number, cz: number, r: number) => Math.exp(-((y - cy) ** 2 + (Math.abs(z) - cz) ** 2) / (r * r));
+      const corner = near(-0.066, 0.026, 0.015), cheek = near(-0.034, 0.042, 0.02);
+      smile[i] = -0.005 * corner + 0.004 * cheek;
+      smile[i + 1] = 0.0095 * corner + 0.0045 * cheek;
+      smile[i + 2] = Math.sign(z) * 0.0055 * corner;
     }
-    s.computeVertexNormals();
-    this.faceMat = this.mesh(s, { id: 50, map: face(look), line: 0.8 }, g).material as THREE.ShaderMaterial;
-    // hair on top: a rough crop that lifts at the front
-    const h = new THREE.SphereGeometry(R, 32, 12, 0, Math.PI * 2, 0, Math.PI * 0.4);
-    const q = h.attributes.position as THREE.BufferAttribute;
-    for (let i = 0; i < q.count; i++) {
-      const x = q.getX(i) / R, y = q.getY(i) / R, z = q.getZ(i) / R;
-      const tuft = look === "ref" ? 0 : 0.045 * Math.sin(Math.atan2(z, x) * 9) * (1 - y) + 0.09 * clamp(x * 1.4) * clamp(y);
-      const w = 0.95 + 0.13 * clamp((y - 0.3) * 4);
-      q.setXYZ(i, R * (x * w * 1.02 + tuft * 0.5), R * (y * 1.2 + 0.05 + tuft), R * z * w * 0.86);
-    }
-    h.computeVertexNormals();
-    this.mesh(h, { color: hair, id: 50, side: THREE.DoubleSide, line: 0.8 }, g);
-    const nose = new THREE.ConeGeometry(0.0165, 0.056, 10);
-    nose.scale(1.05, 1, 1);
-    nose.rotateZ(0.2);
-    nose.translate(0.116, -0.016, 0);
-    const tip = new THREE.SphereGeometry(0.0145, 10, 8);
-    tip.translate(0.123, -0.038, 0);
-    const skin = look === "ref" ? "#c98d68" : SKIN;
-    this.mesh(merge([nose, tip]), { color: skin, id: 50, line: 0.35 }, g);
+    this.skull = { geo, rest, smile, k: 0 };
+    this.mesh(geo, { id: 50, map: face, vertexColors: true, line: 0.6, skin: 1 }, g);
+    this.mesh(this.art.parts[hair], { id: 51, vertexColors: true, line: 0.6, metal: 0.1 }, g);
     for (const z of [-1, 1]) {
-      const ear = new THREE.TorusGeometry(0.019, 0.0085, 7, 14);
-      ear.scale(0.8, 1.25, 1);
-      const lobe = new THREE.SphereGeometry(0.017, 10, 8);
-      lobe.scale(0.8, 1.2, 0.4);
-      const e = merge([ear, lobe]);
-      e.rotateY(z * 0.35);
-      e.translate(-0.006, -0.002, z * 0.096);
-      this.mesh(e, { color: skin, id: 54 }, g);
+      const e = new THREE.Group();
+      e.position.set(0.0765, 0, z * 0.036);
+      this.mesh(new THREE.SphereGeometry(0.0186, 20, 14), { color: "#f3ecec", id: 52, line: 0.2 }, e);
+      const disc = (r: number, x: number, c: string, glow = 0, y = 0, dz = 0) => {
+        const d = new THREE.SphereGeometry(r, 16, 12);
+        d.scale(0.34, 1, 1);
+        d.translate(x, y, dz);
+        this.mesh(d, { color: c, id: 52, line: 0, glow }, e);
+      };
+      disc(0.0092, 0.0168, iris, 0.25);
+      disc(0.0048, 0.0192, "#0a0610", 0.4);
+      disc(0.0021, 0.0205, "#ffffff", 1, 0.0032, 0.003);
+      this.eyes.push(e);
+      g.add(e);
     }
   }
 
   private bugParts() {
     const g = this.headG;
-    const R = 0.262;
+    const R = 0.285;
     const red = "#ff4a63";
-    const s = new THREE.SphereGeometry(R, 32, 24);
-    s.scale(0.98, 0.95, 1.06);
-    this.mesh(s, { color: red, id: 60, jelly: 1 }, g);
     /** Point on the face: `a` turns to the side, `b` up; `out` lifts it off the skin. */
     const on = (m: THREE.Object3D, a: number, b: number, out = 1) => {
-      const d = V(Math.cos(b) * Math.cos(a) * 0.98, Math.sin(b) * 0.95, Math.cos(b) * Math.sin(a) * 1.06);
-      m.position.copy(d).multiplyScalar(R * out);
+      const d = V(Math.cos(b) * Math.cos(a), Math.sin(b) * 0.92, Math.cos(b) * Math.sin(a) * 1.115);
+      m.position.copy(d).multiplyScalar(R * out).add(V(-0.012, 0.02, 0));
       m.rotation.set(0, -a, b, "YXZ");
       return m;
     };
     // sweatband: this one trains
     const band = new THREE.TorusGeometry(R * 0.86, 0.03, 10, 40);
     band.rotateX(Math.PI / 2);
-    band.scale(0.98, 1.5, 1.06);
-    band.translate(0, R * 0.5, 0);
+    band.scale(1.0, 1.5, 1.115);
+    band.translate(-0.012, R * 0.5 + 0.02, 0);
     this.mesh(band, { color: "#fff6ea", id: 61 }, g);
     const stripe = new THREE.TorusGeometry(R * 0.86 + 0.021, 0.011, 8, 40);
     stripe.rotateX(Math.PI / 2);
-    stripe.scale(0.98, 1.5, 1.06);
-    stripe.translate(0, R * 0.5, 0);
+    stripe.scale(1.0, 1.5, 1.115);
+    stripe.translate(-0.012, R * 0.5 + 0.02, 0);
     this.mesh(stripe, { color: "#2f62e8", id: 61, line: 0.4 }, g);
     for (const z of [-1, 1]) {
       const eye = new THREE.Group();
@@ -459,6 +422,24 @@ export class Fencer {
       this.body.add(fg);
       this.wings.push({ film: fg, side: z });
     }
+    // a bow tie: it dressed up for the final
+    const tie = new THREE.Group();
+    for (const s of [-1, 1]) {
+      const w = new THREE.SphereGeometry(0.06, 16, 12);
+      const a = w.attributes.position as THREE.BufferAttribute;
+      for (let i = 0; i < a.count; i++) {
+        const k = clamp((a.getX(i) * s) / 0.06 * 0.5 + 0.5);
+        a.setXYZ(i, a.getX(i) * 1.15 + s * 0.066, a.getY(i) * (0.35 + k * 0.85), a.getZ(i) * 0.5);
+      }
+      w.rotateY(Math.PI / 2);
+      w.computeVertexNormals();
+      this.mesh(w, { color: "#ffc94a", id: 68, jelly: 0.5 }, tie);
+    }
+    const knot = new THREE.SphereGeometry(0.028, 14, 10);
+    knot.scale(0.8, 1.1, 1);
+    this.mesh(knot, { color: "#ff9a2e", id: 69, jelly: 0.5 }, tie);
+    tie.position.set(0.222, -0.265, 0);
+    g.add(tie);
     // a grin with one tooth when it is winning, a small round "oh" when it is not
     const grin = new THREE.SphereGeometry(0.066, 20, 10, 0, Math.PI * 2, Math.PI / 2, Math.PI / 2);
     grin.scale(0.32, 0.95, 1.25);
@@ -477,6 +458,41 @@ export class Fencer {
     const og = this.mesh(oh, { color: "#7a1030", id: 65, glow: 0.3 }, g);
     on(og, 0, -0.38, 0.985);
     this.mouth = { grin: gg, oh: og };
+  }
+
+  /** Bends the one-piece sculpt of the Bug along its spine; the head end follows the head. */
+  private setJelly(p: Pose, act: Acting, P: THREE.Vector3, spineDir: THREE.Vector3, ring: (t: number) => { c: THREE.Vector3; x: THREE.Vector3; z: THREE.Vector3 }, breathe: number) {
+    const { geo, pos, nor } = this.jelly!;
+    const sq = act.squash ?? 0;
+    const { lo, hi, n, head, eye } = JELLY;
+    const frames: number[][] = [];
+    for (let i = 0; i < n; i++) {
+      const y = lo + ((hi - lo) * i) / (n - 1);
+      const r = ring(y / this.d.spine);
+      const up = V().crossVectors(r.z, r.x).normalize().negate();
+      const w = breathe * (1 + sq * (0.6 + 0.4 * Math.sin(i)));
+      frames.push([r.z.x * w, r.z.y * w, r.z.z * w, up.x, up.y, up.z, r.x.x * w, r.x.y * w, r.x.z * w, r.c.x, r.c.y, r.c.z, y]);
+    }
+    const hd = P.clone().addScaledVector(spineDir, this.d.spine + 0.13 - sq * 0.3).add(V(0.025, 0.02, 0));
+    const m = new THREE.Matrix4().makeRotationFromEuler(new THREE.Euler(p.side * 0.5, p.hy + (act.look ?? 0), p.hp * 0.8 - p.lean * 0.25, "YXZ")).elements;
+    const a = 1 + sq, b = 1 - sq;
+    frames.push([m[0] * a, m[1] * a, m[2] * a, m[4] * b, m[5] * b, m[6] * b, m[8] * a, m[9] * a, m[10] * a, hd.x, hd.y, hd.z, eye]);
+    const at = geo.attributes.position.array as Float32Array, an = geo.attributes.normal.array as Float32Array;
+    for (let i = 0; i < pos.length; i += 3) {
+      const x = pos[i], y = pos[i + 1], z = pos[i + 2];
+      let k: number, u: number;
+      if (y >= head) { k = n - 1; u = 1; }
+      else if (y >= hi) { k = n - 1; u = (y - hi) / (head - hi); u = u * u * (3 - 2 * u); }
+      else { const q = Math.max(0, ((y - lo) / (hi - lo)) * (n - 1)); k = Math.min(n - 2, Math.floor(q)); u = q - k; }
+      const F = frames[k], G = frames[k + 1], v = 1 - u, yf = y - F[12], yg = y - G[12];
+      const nx = nor[i], ny = nor[i + 1], nz = nor[i + 2];
+      for (let c = 0; c < 3; c++) {
+        at[i + c] = v * (F[c] * x + F[3 + c] * yf + F[6 + c] * z + F[9 + c]) + u * (G[c] * x + G[3 + c] * yg + G[6 + c] * z + G[9 + c]);
+        an[i + c] = v * (F[c] * nx + F[3 + c] * ny + F[6 + c] * nz) + u * (G[c] * nx + G[3 + c] * ny + G[6 + c] * nz);
+      }
+    }
+    geo.attributes.position.needsUpdate = true;
+    geo.attributes.normal.needsUpdate = true;
   }
 
   /** The blade tip for a pose without building the body: used for trails and for the whip of the blade. */
@@ -539,11 +555,41 @@ export class Fencer {
       const bend = V(Math.sin(k), Math.cos(k), p.side).normalize();
       return { c: P.clone().addScaledVector(bend, t * d.spine), x, z: V().crossVectors(bend, x).normalize() };
     };
-    this.stops.forEach((s, i) => this.torso.set(i, { ...ring(s.t), rx: s.rx * breathe * (1 + sq), rz: s.rz * breathe * (1 + sq) }));
-    this.torso.done();
+    if (this.jelly) this.setJelly(p, act, P, spineDir, ring, breathe);
+    else {
+      const me = this.kind === "panos", { torso } = this;
+      // the side the body folds towards, in the frame of the chest
+      const nod = clamp(Math.abs(p.lean) * 1.5 + Math.abs(p.twist) * 0.25, 0, 1);
+      this.stops.forEach((s, i) => {
+        torso.set(i, { ...ring(s.t), rx: s.rx * breathe, rz: s.rz * breathe });
+        if (this.opt.ghost || s.t > 0.97) return;
+        for (let j = 0; j <= torso.seg; j++) {
+          const u = (j / torso.seg) * Math.PI * 2, cs = Math.cos(u), sn = Math.sin(u);
+          // squarer than an ellipse across the shoulders, a chest in front, a hollow down the back
+          const top = Math.exp(-(((s.t - 0.74) / 0.2) ** 2));
+          let d = 0.011 * top * Math.abs(Math.sin(2 * u));
+          d += 0.016 * top * Math.max(0, sn) * Math.exp(-((cs / 0.62) ** 2)) - 0.012 * Math.exp(-(((s.t - 0.5) / 0.3) ** 2)) * Math.max(0, -sn) * Math.exp(-((cs / 0.2) ** 2));
+          if (s.t > -0.12) {
+            const waist = Math.exp(-(((s.t - 0.16) / 0.17) ** 2)), pit = Math.exp(-(((s.t - 0.7) / 0.14) ** 2)) * Math.abs(cs) ** 3;
+            const wob = Math.sin(u * 3 + 1) * 0.6 + Math.sin(u * 2) * 0.8;
+            d += waist * (0.25 + nod * (0.4 + 0.6 * Math.max(0, sn))) * (1 - 2 * Math.abs(Math.sin(s.t * 21 + wob))) * 0.0085;
+            d += pit * (1 - 2 * Math.abs(Math.sin(s.t * 15 + u * 2.4))) * 0.0065;
+            if (me && s.t < 0.02) d += Math.sin(u * 9) * 0.004;
+          }
+          torso.push(i, j, d);
+        }
+      });
+      if (!this.opt.ghost) torso.resurface();
+      torso.done();
+    }
     if (this.hips) {
-      const H = [[-0.34, 0.02, 0.02], [-0.3, 0.13, 0.11], [-0.2, 0.172, 0.142], [-0.06, 0.176, 0.15], [0.06, 0.165, 0.138], [0.12, 0.1, 0.1]];
-      H.forEach(([t, rx, rz], i) => this.hips!.set(i, { ...ring(t), rx, rz }));
+      const n = this.hips.rings;
+      for (let i = 0; i < n; i++) {
+        const t = -0.34 + (i / (n - 1)) * 0.46;
+        const k = ring(t);
+        this.hips.set(i, { ...k, rx: HIP.rx(t), rz: HIP.rz(t) });
+      }
+      this.hips.resurface();
       this.hips.done();
     }
 
@@ -559,7 +605,8 @@ export class Fencer {
     pull(shO, ho);
     const el = V(), wr = V();
     reach(shW, hw, d.upper, d.fore, V(-0.35, -0.8, 0.55), el, wr);
-    this.armW.update(shW, el, wr, V(0.2, 0.2, 1));
+    const root = (side: number) => (bug ? undefined : S.clone().addScaledVector(chX, side * 0.085).addScaledVector(spineDir, -0.012));
+    this.armW.update(shW, el, wr, V(0.2, 0.2, 1), root(1));
     const dir = this.bladeDir(p, at, wr, target);
     const palm = wr.clone().addScaledVector(V().subVectors(wr, el).normalize(), 0.04);
     const gripAt = palm.clone().addScaledVector(KIT.sabre, ex);
@@ -573,6 +620,13 @@ export class Fencer {
     const qz = V().crossVectors(qx, dir).normalize();
     this.sabre.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(qx, dir, qz));
     this.handW.position.copy(palm);
+    this.handW.scale.setScalar(1 + ex * 0.5);
+    if (this.bare) {
+      const fd = V().subVectors(wr, el).normalize();
+      this.bare.visible = ex > 0.03;
+      this.bare.position.copy(wr).addScaledVector(fd, 0.01);
+      this.bare.quaternion.setFromUnitVectors(UP, fd);
+    }
     if (this.kind === "referee") {
       const fd = V().subVectors(wr, el).normalize();
       this.handW.quaternion.setFromUnitVectors(UP, fd);
@@ -588,13 +642,13 @@ export class Fencer {
 
     const el2 = V(), wr2 = V();
     reach(shO, ho, d.upper, d.fore, V(-0.5, -0.5, -0.6), el2, wr2);
-    this.armO.update(shO, el2, wr2, V(0.2, 0.2, 1));
+    this.armO.update(shO, el2, wr2, V(0.2, 0.2, 1), root(-1));
     const fo = V().subVectors(wr2, el2).normalize();
     this.handO.position.copy(wr2).addScaledVector(fo, 0.015);
     this.handO.quaternion.setFromUnitVectors(UP, fo);
 
     // head and mask: the eyes stay on the opponent while the body leans
-    const hd = N.clone().addScaledVector(spineDir, bug ? 0.24 - sq * 0.3 : 0.152).add(V(0.025, 0.02, 0));
+    const hd = N.clone().addScaledVector(spineDir, bug ? 0.13 - sq * 0.3 : 0.152).add(V(0.025, 0.02, 0));
     this.headG.position.copy(hd);
     this.headG.rotation.set(p.side * 0.5, p.hy + (act.look ?? 0), p.hp * 0.8 - p.lean * 0.25, "YXZ");
     if (bug) this.headG.scale.set(1 + sq, 1 - sq, 1 + sq);
@@ -603,7 +657,22 @@ export class Fencer {
     const lift = Math.sin(Math.PI * Math.min(1, m)) * 0.22;
     this.maskG.position.lerpVectors(hd, tucked, m).add(V(lift, lift, 0)).addScaledVector(KIT.mask, ex);
     this.maskG.rotation.set(m * 0.5 + p.side * 0.5 * (1 - m), lerp(p.hy, 0.5, m) + ex * 0.4, this.headG.rotation.z + m * 0.7, "YXZ");
-    if (me && this.faceMat) this.faceMat.uniforms.uMap.value = face(act.grin ? "grin" : "calm");
+    // under the mask there is nobody to see, and no hair to poke through the mesh
+    if (me) this.headG.visible = m > 0.03 || ex > 0.05;
+    if (this.skull) {
+      const k = act.grin ? 1 : 0;
+      if (k !== this.skull.k) {
+        const { geo, rest, smile } = this.skull;
+        this.skull.k = k;
+        const a = geo.attributes.position as THREE.BufferAttribute;
+        for (let i = 0; i < rest.length; i++) (a.array as Float32Array)[i] = rest[i] + smile[i] * k;
+        a.needsUpdate = true;
+        geo.computeVertexNormals();
+      }
+      const blink = Math.sin(time * 0.9) > 0.99 ? 0.1 : 1;
+      const dart = Math.sin(Math.floor(time * 0.7) * 12.9) * 0.12;
+      for (const e of this.eyes) e.rotation.set(0, dart + (act.gaze ?? 0), blink < 1 ? -0.9 : 0.02);
+    }
 
     if (this.cord) {
       const waist = P.clone().addScaledVector(front, -0.17).add(V(0, 0.02, 0));
@@ -628,7 +697,7 @@ export class Fencer {
       }
       for (const l of this.brows) {
         l.m.rotation.x = l.side * lerp(-0.3, 0.38, shock);
-        l.m.position.y = 0.262 * 0.95 * 1.1 * Math.sin(lerp(0.5, 0.66, shock));
+        l.m.position.y = 0.02 + 0.285 * 0.92 * 1.1 * Math.sin(lerp(0.5, 0.66, shock));
       }
       const blink = Math.sin(time * 1.1) > 0.985 ? 0.12 : 1;
       for (const q of this.pupils) {
@@ -662,14 +731,6 @@ export class Fencer {
     w(palm, this.kit.glove);
     w(S.clone().addScaledVector(chX, -0.12), this.kit.jacket);
     if (this.cord) w(this.kit.cord.clone(), this.kit.cord);
-  }
-
-  /** Flat colour for the ghosts in the FencingRef study. */
-  tint(hex: string, glow: number) {
-    for (const m of this.mats) {
-      m.uniforms.uColor.value.set(hex);
-      m.uniforms.uGlow.value = glow;
-    }
   }
 
   dispose() {

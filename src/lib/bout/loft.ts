@@ -69,31 +69,114 @@ export class Loft {
     }
   }
 
+  /** Pushes one vertex of a ring outwards by `d`. */
+  push(i: number, j: number, d: number) {
+    const k = (i * (this.seg + 1) + j) * 3;
+    this.pos[k] += this.nor[k] * d;
+    this.pos[k + 1] += this.nor[k + 1] * d;
+    this.pos[k + 2] += this.nor[k + 2] * d;
+  }
+
+  /** Normals from the surface itself, for tubes with folds in them. */
+  resurface() {
+    const { rings, seg, pos: p, nor } = this;
+    const w = seg + 1;
+    for (let i = 0; i < rings; i++) {
+      const up = Math.min(i + 1, rings - 1) * w, dn = Math.max(i - 1, 0) * w;
+      for (let j = 0; j <= seg; j++) {
+        const a = (i * w + (j === seg ? 1 : j + 1)) * 3, b = (i * w + (j === 0 ? seg - 1 : j - 1)) * 3;
+        const c = (up + j) * 3, d = (dn + j) * 3;
+        const ux = p[a] - p[b], uy = p[a + 1] - p[b + 1], uz = p[a + 2] - p[b + 2];
+        const vx = p[c] - p[d], vy = p[c + 1] - p[d + 1], vz = p[c + 2] - p[d + 2];
+        let nx = uy * vz - uz * vy, ny = uz * vx - ux * vz, nz = ux * vy - uy * vx;
+        const k = (i * w + j) * 3;
+        const l = Math.hypot(nx, ny, nz);
+        if (l < 1e-9) continue;
+        const s = (nx * nor[k] + ny * nor[k + 1] + nz * nor[k + 2] < 0 ? -1 : 1) / l;
+        nx *= s; ny *= s; nz *= s;
+        nor[k] = nx; nor[k + 1] = ny; nor[k + 2] = nz;
+      }
+    }
+  }
+
   done() {
     this.geo.attributes.position.needsUpdate = true;
     this.geo.attributes.normal.needsUpdate = true;
   }
 }
 
-/** One stop along a limb: t runs 0–1 down the upper bone and 1–2 down the lower one. */
-export type Stop = { t: number; r: number; c: string };
+/** One stop along a limb: t runs 0–1 down the upper bone and 1–2 down the lower one. `f`: how loose the cloth is. */
+export type Stop = { t: number; r: number; c: string; f?: number };
+
+/** Reads a table of numbers as a smooth curve that never overshoots. */
+export function curve(ts: number[], vs: number[]) {
+  const n = ts.length;
+  const d = ts.slice(1).map((t, i) => (vs[i + 1] - vs[i]) / Math.max(1e-6, t - ts[i]));
+  const m = ts.map((_, i) => (i === 0 ? d[0] : i === n - 1 ? d[n - 2] : d[i - 1] * d[i] <= 0 ? 0 : (2 * d[i - 1] * d[i]) / (d[i - 1] + d[i])));
+  return (t: number) => {
+    let i = 0;
+    while (i < n - 2 && ts[i + 1] <= t) i++;
+    const h = Math.max(1e-6, ts[i + 1] - ts[i]);
+    const u = Math.min(1, Math.max(0, (t - ts[i]) / h)), u2 = u * u, u3 = u2 * u;
+    return (2 * u3 - 3 * u2 + 1) * vs[i] + (u3 - 2 * u2 + u) * h * m[i] + (3 * u2 - 2 * u3) * vs[i + 1] + (u3 - u2) * h * m[i + 1];
+  };
+}
+/** The authored heights plus enough in between for the cloth to fold. */
+export function densify(ts: number[], step: number) {
+  const out: number[] = [];
+  ts.forEach((t, i) => {
+    out.push(t);
+    const next = ts[i + 1];
+    if (next === undefined || next - t <= step) return;
+    const n = Math.ceil((next - t) / step);
+    for (let k = 1; k < n; k++) out.push(t + ((next - t) * k) / n);
+  });
+  return out;
+}
+/** A crease has a sharp valley and a round top. */
+const crease = (x: number) => 1 - 2 * Math.abs(Math.sin(x));
 
 const A = new THREE.Vector3();
 const T = new THREE.Vector3();
 const X = new THREE.Vector3();
 const Z = new THREE.Vector3();
+const IN = new THREE.Vector3();
+const P = new THREE.Vector3();
+const D1 = new THREE.Vector3();
+const D2 = new THREE.Vector3();
 
 export class Limb {
   readonly loft: Loft;
-  constructor(readonly stops: Stop[], seg = 12) {
-    this.loft = new Loft(stops.length, seg, stops.map((s) => new THREE.Color(s.c)));
+  private ts: number[];
+  private rs: number[];
+  private loose: number[];
+  private folds: boolean;
+
+  /** `fine` adds rings between the stops and lets the cloth crease. */
+  constructor(stops: Stop[], readonly seg = 12, fine = false, private seed = 0) {
+    const t0 = stops.map((s) => s.t);
+    this.ts = fine ? densify(t0, 0.034) : t0;
+    const r = curve(t0, stops.map((s) => s.r)), f = curve(t0, stops.map((s) => s.f ?? 0));
+    this.rs = this.ts.map(r);
+    this.loose = this.ts.map(f);
+    this.folds = fine && stops.some((s) => s.f);
+    const colours = stops.map((s) => new THREE.Color(s.c));
+    const at = (t: number) => {
+      let i = 0;
+      while (i < stops.length - 2 && t0[i + 1] <= t) i++;
+      return colours[i].clone().lerp(colours[i + 1], Math.min(1, Math.max(0, (t - t0[i]) / Math.max(1e-6, t0[i + 1] - t0[i]))));
+    };
+    this.loft = new Loft(this.ts.length, seg, this.ts.map(at), undefined, this.ts.map((t) => t / 2));
   }
 
-  /** Shoulder, elbow, wrist (or hip, knee, ankle). `ref` keeps the tube from twisting. */
-  update(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, ref: THREE.Vector3) {
+  /** Shoulder, elbow, wrist (or hip, knee, ankle). `ref` keeps the tube from twisting; it can start at a `root` inside the body. */
+  update(a: THREE.Vector3, b: THREE.Vector3, c: THREE.Vector3, ref: THREE.Vector3, root?: THREE.Vector3) {
     const soft = 0.22;
     const at = (t: number, out: THREE.Vector3) => {
-      if (t <= 1 - soft) return out.lerpVectors(a, b, t);
+      if (t <= 1 - soft) {
+        out.lerpVectors(a, b, t);
+        return root && t < 0.2 ? out.lerp(root, (1 - t / 0.2) ** 2) : out;
+      }
       if (t >= 1 + soft) return out.lerpVectors(b, c, t - 1);
       const u = (t - 1 + soft) / (2 * soft);
       const p0x = a.x + (b.x - a.x) * (1 - soft), p0y = a.y + (b.y - a.y) * (1 - soft), p0z = a.z + (b.z - a.z) * (1 - soft);
@@ -101,18 +184,39 @@ export class Limb {
       const q = (1 - u) * (1 - u), m = 2 * u * (1 - u), w = u * u;
       return out.set(q * p0x + m * b.x + w * p1x, q * p0y + m * b.y + w * p1y, q * p0z + m * b.z + w * p1z);
     };
-    const P = new THREE.Vector3();
-    this.stops.forEach((s, i) => {
-      at(s.t, P);
-      at(Math.max(0, s.t - 0.04), A);
-      at(Math.min(2, s.t + 0.04), T).sub(A).normalize();
+    // towards the inside of the bend, and how sharp it is
+    D1.subVectors(a, b).normalize();
+    D2.subVectors(c, b).normalize();
+    IN.addVectors(D1, D2);
+    const bend = Math.min(1, IN.length() * 0.72);
+    if (bend > 1e-3) IN.normalize();
+    const { ts, rs, loose, loft, seg, seed } = this;
+    for (let i = 0; i < ts.length; i++) {
+      const t = ts[i];
+      at(t, P);
+      at(Math.max(0, t - 0.04), A);
+      at(Math.min(2, t + 0.04), T).sub(A).normalize();
       X.crossVectors(ref, T);
       if (X.lengthSq() < 1e-4) X.set(1, 0, 0);
       X.normalize();
       Z.crossVectors(T, X).normalize();
-      this.loft.set(i, { c: P, x: X, z: Z, rx: s.r, rz: s.r });
-    });
-    this.loft.done();
+      loft.set(i, { c: P, x: X, z: Z, rx: rs[i], rz: rs[i] });
+      const f = loose[i];
+      if (!this.folds || f < 0.02) continue;
+      const ix = IN.dot(X), iz = IN.dot(Z);
+      const near = Math.exp(-Math.pow((t - 1) / 0.3, 2));
+      for (let j = 0; j <= seg; j++) {
+        const u = (j / seg) * Math.PI * 2;
+        const inner = Math.max(0, Math.cos(u) * ix + Math.sin(u) * iz);
+        const wob = Math.sin(u * 2 + seed) * 0.5 + Math.sin(u + seed * 2.1) * 0.8;
+        // cloth bunches inside the joint, and hangs in long slanted folds elsewhere
+        const bunch = near * bend * (0.22 + 0.95 * inner) * crease((t - 1) * 17 + wob * 0.7) * 0.0145;
+        const hang = crease(t * 6.2 + u * 1.0 + wob * 0.8 + seed) * Math.max(0, Math.sin(u * 2 + t * 3 + seed * 3)) * 0.0062;
+        loft.push(i, j, f * (bunch + hang + near * bend * (1 - inner) * 0.004));
+      }
+    }
+    if (this.folds) loft.resurface();
+    loft.done();
   }
 }
 

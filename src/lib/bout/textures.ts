@@ -1,5 +1,7 @@
 // Everything printed in the arena is drawn here on small canvases: no image files are loaded.
 import * as THREE from "three";
+import type { IconName } from "@/lib/en-garde/content";
+import { getIcons } from "@/lib/en-garde/icons";
 import { LOGOS, type LogoName } from "@/lib/en-garde/logos";
 
 const cache = new Map<string, THREE.Texture>();
@@ -41,165 +43,177 @@ export const disposeTextures = () => {
 };
 
 const INK = "#14122a";
-/** Breaks an edge into the dither grid, like the light does. */
-const speckle = (g: CanvasRenderingContext2D, x: number, y: number, w: number, h: number, c: string, dens: (u: number, v: number) => number, px = 4) => {
-  g.fillStyle = c;
-  const B = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
-  for (let j = 0; j < h; j += px)
-    for (let i = 0; i < w; i += px) if (dens(i / w, j / h) > (B[((j / px) & 3) * 4 + ((i / px) & 3)] + 0.5) / 16) g.fillRect(x + i, y + j, px, px);
+/** The waves on the shoulders of the national kit, in four blues. `down`: how far they reach. */
+const swell = (g: CanvasRenderingContext2D, w: number, down: number, seed: number) => {
+  const blues = ["#1d2a6b", "#2447b8", "#2f62e8", "#7fb0ff"];
+  blues.forEach((c, i) => {
+    g.fillStyle = c;
+    const base = down * (1 - i * 0.2);
+    g.beginPath();
+    g.moveTo(0, 0);
+    for (let x = 0; x <= w; x += 8) {
+      const u = (x / w) * Math.PI * 2;
+      g.lineTo(x, base + Math.sin(u * 2 + seed + i * 0.9) * down * 0.16 + Math.sin(u * 5 + seed * 2 + i * 1.7) * down * 0.07);
+    }
+    g.lineTo(w, 0);
+    g.fill();
+    g.strokeStyle = "rgba(244,241,251,.85)";
+    g.lineWidth = 3;
+    g.stroke();
+  });
+};
+/** Fine twill, so cloth does not look like plastic up close. */
+const twill = (g: CanvasRenderingContext2D, w: number, h: number, a: number) => {
+  g.strokeStyle = `rgba(70,74,130,${a})`;
+  g.lineWidth = 1.4;
+  g.beginPath();
+  for (let x = -h; x < w; x += 7) {
+    g.moveTo(x, h);
+    g.lineTo(x + h, 0);
+  }
+  g.stroke();
+};
+const stitch = (g: CanvasRenderingContext2D, pts: [number, number][]) => {
+  for (const [dash, c, lw] of [[[], "rgba(60,62,120,.55)", 3], [[9, 7], "rgba(60,62,120,.5)", 2]] as [number[], string, number][]) {
+    g.setLineDash(dash);
+    g.strokeStyle = c;
+    g.lineWidth = lw;
+    g.beginPath();
+    pts.forEach(([x, y], i) => (i ? g.lineTo(x + (dash.length ? 9 : 0), y) : g.moveTo(x + (dash.length ? 9 : 0), y)));
+    g.stroke();
+  }
+  g.setLineDash([]);
 };
 
-/** The electric jacket: silver weave, seams, folds, a name and a country. v runs up the spine. */
+/** The jacket: twill, seams, a zip, waves over the shoulders, a name and a country. v runs up the spine. */
 export const jacketMap = () =>
   once("jacket", () => {
-    const [c, g] = canvas(1536, 768);
-    g.fillStyle = "#d3d7ea";
-    g.fillRect(0, 0, 1536, 768);
-    g.fillStyle = "#c2c7df";
-    for (let y = 0; y < 768; y += 8) g.fillRect(0, y, 1536, 2);
-    for (let x = 0; x < 1536; x += 12) g.fillRect(x, 0, 1, 768);
+    const [c, g] = canvas(2048, 1024);
+    g.fillStyle = "#eceaf7";
+    g.fillRect(0, 0, 2048, 1024);
+    swell(g, 2048, 250, 0.6);
+    twill(g, 2048, 1024, 0.13);
     // u: 0 weapon side, .25 front, .5 back-arm side, .75 back
-    g.strokeStyle = INK;
-    g.lineWidth = 4;
-    const seam = (x: number, bow: number) => {
-      g.beginPath();
-      g.moveTo(x, 768);
-      g.quadraticCurveTo(x + bow, 380, x + bow * 0.4, 60);
-      g.stroke();
-    };
-    seam(4, 0); seam(770, 0); seam(1532, 0); seam(210, 40); seam(560, -40);
-    // zip, slightly off centre
-    g.lineWidth = 3;
-    seam(384, 0); seam(396, 0);
-    // cloth pulled towards the waist
-    g.lineWidth = 5;
-    g.lineCap = "round";
-    for (const [x, y, dx, dy] of [[30, 520, 90, -46], [44, 566, 70, -30], [700, 520, -90, -46], [716, 566, -70, -30], [250, 560, 60, -20], [500, 566, -54, -22], [980, 590, 60, -16], [1330, 590, -60, -16], [1450, 520, 60, 40], [820, 520, -40, 40]]) {
-      g.beginPath();
-      g.moveTo(x, y);
-      g.quadraticCurveTo(x + dx * 0.6, y + dy * 0.2, x + dx, y + dy);
-      g.stroke();
-    }
+    for (const x of [6, 280, 744, 1026, 2042]) stitch(g, [[x, 1024], [x + (x === 280 ? 20 : x === 744 ? -20 : 0), 500], [x, 90]]);
+    // zip
     g.fillStyle = "#1d2a6b";
+    g.fillRect(506, 60, 12, 964);
+    g.fillStyle = "#c9cbe0";
+    for (let y = 64; y < 1024; y += 12) g.fillRect(508 + ((y / 12) % 2) * 4, y, 5, 6);
     g.textAlign = "center";
-    g.font = pixelFont(48);
-    g.fillText("KONTOEIDIS", 1152, 262);
-    g.font = pixelFont(92);
-    g.fillText("GRE", 1158, 392);
-    // hem band
-    g.fillStyle = "#aab0cf";
-    g.fillRect(0, 706, 1536, 62);
-    g.fillStyle = INK;
-    g.fillRect(0, 702, 1536, 5);
-    return tex(c);
+    g.fillStyle = "#1d2a6b";
+    g.font = pixelFont(44);
+    g.fillText("KONTOEIDIS", 1536, 440);
+    g.font = pixelFont(128);
+    g.fillText("GRE", 1544, 620);
+    // a small flag on the heart
+    g.fillStyle = "#2f62e8";
+    g.fillRect(600, 372, 90, 60);
+    g.fillStyle = "#f4f1fb";
+    for (let i = 1; i < 9; i += 2) g.fillRect(600, 372 + i * 6.67, 90, 6.67);
+    g.fillStyle = "#2f62e8";
+    g.fillRect(600, 372, 34, 33);
+    g.fillStyle = "#f4f1fb";
+    g.fillRect(613, 372, 7, 33); g.fillRect(600, 385, 34, 7);
+    g.fillStyle = "#2f62e8";
+    g.fillRect(0, 950, 2048, 22);
+    stitch(g, [[0, 936], [2048, 936]]);
+    const t = tex(c);
+    t.wrapS = THREE.RepeatWrapping;
+    return t;
+  });
+/** Sleeves and legs are tinted by the rings of the limb; this adds weave, seams and the waves. v runs down. */
+export const sleeveMap = () =>
+  once("sleeve", () => {
+    const [c, g] = canvas(512, 1024);
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, 512, 1024);
+    swell(g, 512, 250, 2.1);
+    twill(g, 512, 1024, 0.13);
+    stitch(g, [[130, 0], [130, 730]]);
+    const t = tex(c);
+    t.wrapS = THREE.RepeatWrapping;
+    t.flipY = false;
+    return t;
+  });
+export const legMap = () =>
+  once("leg", () => {
+    const [c, g] = canvas(512, 1024);
+    g.fillStyle = "#fff";
+    g.fillRect(0, 0, 512, 1024);
+    twill(g, 512, 600, 0.13);
+    // a blue stripe down the outside, and ribs in the sock
+    g.fillStyle = "#2f62e8";
+    g.fillRect(0, 0, 14, 596);
+    g.fillRect(498, 0, 14, 596);
+    stitch(g, [[256, 0], [256, 590]]);
+    g.fillStyle = "rgba(60,62,120,.12)";
+    for (let x = 0; x < 512; x += 14) g.fillRect(x, 610, 5, 414);
+    const t = tex(c);
+    t.wrapS = THREE.RepeatWrapping;
+    t.flipY = false;
+    return t;
   });
 
-/** The Bug is a sweet: raspberry jelly, a peach tummy, a few soft spots. v runs up the body. */
+/** The Bug is a sweet: raspberry jelly, a peach tummy, a few soft spots. v runs from the seat to the crown. */
 export const gummyMap = () =>
   once("gummy", () => {
-    const [c, g] = canvas(1024, 512);
+    const [c, g] = canvas(1024, 1024);
     g.fillStyle = "#ff4a63";
-    g.fillRect(0, 0, 1024, 512);
-    g.fillStyle = "#ffd9b0";
-    g.beginPath();
-    g.ellipse(256, 300, 150, 170, 0, 0, 7);
-    g.fill();
-    g.fillStyle = "#c81e4a";
-    for (const [x, y, r] of [[600, 210, 38], [700, 330, 48], [840, 340, 50], [930, 210, 38], [768, 180, 44], [768, 440, 36], [30, 330, 26], [482, 330, 26]]) {
+    g.fillRect(0, 0, 1024, 1024);
+    const fade = g.createLinearGradient(0, 0, 0, 1024);
+    fade.addColorStop(0, "rgba(255,120,120,.55)");
+    fade.addColorStop(0.5, "rgba(255,74,99,0)");
+    fade.addColorStop(1, "rgba(226,30,90,.55)");
+    g.fillStyle = fade;
+    g.fillRect(0, 0, 1024, 1024);
+    const blob = (x: number, y: number, rx: number, ry: number, col: string, soft: number) => {
+      g.filter = `blur(${soft}px)`;
+      g.fillStyle = col;
       g.beginPath();
-      g.ellipse(x, y, r, r * 0.86, 0, 0, 7);
+      g.ellipse(x, y, rx, ry, 0, 0, 7);
       g.fill();
-    }
-    return tex(c);
-  });
-
-/** Faces are painted. The middle of the face is u = .5; the ears sit near .25 and .75. */
-export const face = (who: "calm" | "grin" | "ref") =>
-  once(`face-${who}`, () => {
-    const [c, g] = canvas(1024, 512);
-    const ref = who === "ref";
-    const skin = ref ? "#c98d68" : "#dba57e", warm = ref ? "#b4714f" : "#c68660", hair = ref ? "#8d8aa8" : "#1c1622", beard = "#2c2027";
-    g.fillStyle = skin;
-    g.fillRect(0, 0, 1024, 512);
-    // cheeks and the hollow under the cheekbone
-    speckle(g, 352, 268, 90, 60, warm, (u, v) => 0.55 - Math.hypot(u - 0.5, v - 0.5) * 1.1);
-    speckle(g, 582, 268, 90, 60, warm, (u, v) => 0.55 - Math.hypot(u - 0.5, v - 0.5) * 1.1);
-    // faded sides
-    g.fillStyle = hair;
-    g.fillRect(0, 0, 1024, 116);
-    g.fillRect(0, 0, 262, 236); g.fillRect(762, 0, 262, 236);
-    speckle(g, 260, 116, 60, 150, hair, (u, v) => 1 - u * 1.1 - v * 0.35);
-    speckle(g, 704, 116, 60, 150, hair, (u, v) => u * 1.1 - v * 0.35);
-    speckle(g, 0, 236, 300, 60, hair, (_, v) => 0.9 - v);
-    speckle(g, 724, 236, 300, 60, hair, (_, v) => 0.9 - v);
-    if (!ref) {
-      g.fillStyle = beard;
-      g.beginPath();
-      g.moveTo(286, 250);
-      g.quadraticCurveTo(318, 330, 398, 344);
-      g.quadraticCurveTo(440, 346, 452, 322);
-      g.quadraticCurveTo(480, 302, 512, 308);
-      g.quadraticCurveTo(544, 302, 572, 322);
-      g.quadraticCurveTo(584, 346, 626, 344);
-      g.quadraticCurveTo(706, 330, 738, 250);
-      g.lineTo(760, 512); g.lineTo(264, 512);
-      g.fill();
-      speckle(g, 300, 296, 110, 52, beard, (u, v) => v * 0.9 - 0.15 + (0.5 - u) * 0.6);
-      speckle(g, 614, 296, 110, 52, beard, (u, v) => v * 0.9 - 0.15 + (u - 0.5) * 0.6);
-    }
-    // mouth
-    if (who === "grin") {
-      g.fillStyle = "#3b1218";
-      g.beginPath(); g.moveTo(462, 334); g.quadraticCurveTo(512, 344, 562, 334); g.quadraticCurveTo(552, 376, 512, 378); g.quadraticCurveTo(472, 376, 462, 334); g.fill();
-      g.fillStyle = "#fbf8ff";
-      g.beginPath(); g.moveTo(467, 337); g.quadraticCurveTo(512, 346, 557, 337); g.quadraticCurveTo(550, 358, 512, 360); g.quadraticCurveTo(474, 358, 467, 337); g.fill();
-    } else {
-      g.fillStyle = ref ? "#7c4032" : "#a45c4c";
-      g.beginPath(); g.ellipse(512, 345, 38, ref ? 5 : 9, 0, 0, 7); g.fill();
-      g.fillStyle = "#3b1218"; g.fillRect(474, 342, 76, 4);
-    }
-    for (const s of [-1, 1]) {
-      const x = 512 + s * 62;
-      g.fillStyle = "#fbf8ff";
-      g.beginPath(); g.ellipse(x, 246, 27, who === "grin" ? 13 : 15, 0, 0, 7); g.fill();
-      g.fillStyle = ref ? "#43506e" : "#3a2418";
-      g.beginPath(); g.ellipse(x - s * 2, 246, 13, 14, 0, 0, 7); g.fill();
-      g.fillStyle = "#0b0a17";
-      g.beginPath(); g.ellipse(x - s * 2, 246, 7, 8, 0, 0, 7); g.fill();
-      g.fillStyle = "#fff"; g.fillRect(x + 2, 238, 6, 6);
-      g.fillStyle = skin; g.fillRect(x - 32, 222, 64, 15);
-      g.strokeStyle = "#120d18"; g.lineWidth = 7; g.lineCap = "round";
-      g.beginPath(); g.moveTo(x - 30, 243); g.quadraticCurveTo(x, 228, x + 30, 243); g.stroke();
-      g.strokeStyle = hair; g.lineWidth = ref ? 11 : 16;
-      g.beginPath(); g.moveTo(x - s * 26, who === "calm" ? 212 : 206); g.quadraticCurveTo(x + s * 8, 192, x + s * 40, 208); g.stroke();
-    }
-    return tex(c);
+      g.filter = "none";
+    };
+    blob(256, 706, 132, 168, "#ffd9b0", 5);
+    for (const [x, y, r] of [[90, 560, 34], [422, 560, 34], [44, 720, 40], [470, 720, 40], [560, 560, 40], [668, 700, 52], [836, 720, 54], [946, 566, 40], [752, 520, 46], [752, 840, 40], [610, 850, 30], [900, 850, 30], [640, 190, 40], [880, 200, 40], [760, 300, 44]]) blob(x, y, r, r * 0.95, "#c4164a", 3);
+    const t = tex(c);
+    t.wrapS = THREE.RepeatWrapping;
+    return t;
   });
 
 /** Wire mesh over the face, painted cloth at the back. */
 export const maskMesh = () =>
   once("mask", () => {
-    const [c, g] = canvas(1024, 512);
+    const [c, g] = canvas(2048, 1024);
     // sphere uv: +x (the face) sits at u = 0.5
+    g.fillStyle = "#eceaf7";
+    g.fillRect(0, 0, 2048, 1024);
+    twill(g, 2048, 1024, 0.12);
+    g.fillStyle = "#3b4384";
+    g.fillRect(444, 80, 1160, 880);
+    // the flag, painted on the wire
+    g.fillStyle = "#2f62e8";
+    for (let i = 0; i < 9; i += 2) g.fillRect(444, 80 + i * 60, 1160, 60);
     g.fillStyle = "#f4f1fb";
-    g.fillRect(0, 0, 1024, 512);
-    g.fillStyle = "#2a2f55";
-    g.fillRect(222, 40, 580, 440);
-      g.fillStyle = "#2f62e8";
-      for (let i = 0; i < 4; i++) g.fillRect(222, 40 + i * 44, 580, 22);
-      g.fillStyle = "#e8ecff";
-      for (let i = 0; i < 4; i++) g.fillRect(222, 62 + i * 44, 580, 22);
-      g.fillStyle = "#2f62e8";
-      g.fillRect(438, 40, 148, 132);
-      g.fillStyle = "#e8ecff";
-      g.fillRect(498, 40, 28, 132);
-      g.fillRect(438, 92, 148, 28);
-    g.fillStyle = "rgba(11,10,23,.55)";
-    for (let x = 222; x < 802; x += 14) g.fillRect(x, 40, 5, 440);
-    for (let y = 40; y < 480; y += 14) g.fillRect(222, y, 580, 5);
-    g.strokeStyle = INK;
-    g.lineWidth = 8;
-    g.strokeRect(222, 40, 580, 440);
+    for (let i = 1; i < 9; i += 2) g.fillRect(444, 80 + i * 60, 1160, 60);
+    g.fillStyle = "#2f62e8";
+    g.fillRect(864, 80, 320, 300);
+    g.fillStyle = "#f4f1fb";
+    g.fillRect(994, 80, 60, 300);
+    g.fillRect(864, 200, 320, 60);
+    const low = g.createLinearGradient(0, 420, 0, 960);
+    low.addColorStop(0, "rgba(28,30,72,0)");
+    low.addColorStop(0.5, "rgba(28,30,72,.85)");
+    low.addColorStop(1, "rgba(20,20,54,1)");
+    g.fillStyle = low;
+    g.fillRect(444, 420, 1160, 540);
+    // holes between the wires
+    g.fillStyle = "rgba(12,11,34,.62)";
+    for (let y = 86; y < 956; y += 17) for (let x = 450; x < 1600; x += 17) g.fillRect(x, y, 11, 11);
+    g.strokeStyle = "#1d2a6b";
+    g.lineWidth = 22;
+    g.strokeRect(444, 80, 1160, 880);
     return tex(c);
   });
 
@@ -270,36 +284,46 @@ export const ribbon = (key: string, items: string[], fg: string, bg: string) =>
   });
 
 /** A swallow-tailed banner for the rafters. */
-export const banner = (when: string, title: string, bg: string, fg: string) =>
+export const banner = (when: string, title: string, icon: IconName | undefined, bg: string, fg: string) =>
   once(`banner-${when}-${title}`, () => {
-    const [c, g] = canvas(384, 768);
+    const [c, g] = canvas(512, 1024);
     g.fillStyle = bg;
     g.beginPath();
     g.moveTo(0, 0);
-    g.lineTo(384, 0);
-    g.lineTo(384, 768);
-    g.lineTo(192, 672);
-    g.lineTo(0, 768);
+    g.lineTo(512, 0);
+    g.lineTo(512, 1024);
+    g.lineTo(256, 912);
+    g.lineTo(0, 1024);
     g.fill();
     g.fillStyle = fg;
-    g.fillRect(24, 28, 336, 8);
+    g.fillRect(26, 30, 460, 10);
+    g.fillRect(26, 48, 460, 4);
     g.textAlign = "center";
     const fit = (s: string, max: number, y: number) => {
       let px = max;
       do g.font = pixelFont(px);
-      while (g.measureText(s).width > 320 && --px > 12);
-      g.fillText(s, 194, y);
+      while (g.measureText(s).width > 456 && --px > 12);
+      g.fillText(s, 258, y);
     };
-    fit(when.toUpperCase(), 76, 170);
-    g.fillRect(150, 214, 84, 8);
+    fit(when.toUpperCase(), 150, 230);
     const lines: string[] = [];
     title.toUpperCase().split(" ").forEach((w) => {
       const last = lines[lines.length - 1];
       if (last && (last + " " + w).length <= 11) lines[lines.length - 1] = `${last} ${w}`;
       else lines.push(w);
     });
-    lines.forEach((l, i) => fit(l, 29, 310 + i * 58));
-    return tex(c);
+    lines.forEach((l, i) => fit(l, 46, 320 + i * 62));
+    const t = tex(c);
+    if (icon) {
+      const img = new Image();
+      img.onload = () => {
+        g.imageSmoothingEnabled = false;
+        g.drawImage(img, 136, 580, 240, 240);
+        t.needsUpdate = true;
+      };
+      img.src = getIcons()[icon];
+    }
+    return t;
   });
 
 export type Board = { left: number; right: number; lamp: "" | "l" | "r" | "both"; line: string };

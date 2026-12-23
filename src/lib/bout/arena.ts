@@ -1,8 +1,9 @@
 // The hall: bowl, piste, floodlight rig, scoreboard cube, ribbons, banners, podium.
 import * as THREE from "three";
+import type { IconName } from "@/lib/en-garde/content";
 import { BOWL, perimeter, ROWS } from "./crowd";
 import { clamp, hash } from "./math";
-import { light, toon, type ToonOpts } from "./materials";
+import { light, LIGHT, toon, U, type ToonOpts } from "./materials";
 import { banner, ribbon, Scoreboard } from "./textures";
 
 const FLOOR = -0.34;
@@ -33,7 +34,64 @@ function sweep(profile: [number, number][], steps = 132, uvRepeat = 0) {
   return g;
 }
 
-export type Milestones = { when: string; title: string }[];
+export type Milestones = { when: string; title: string; icon?: IconName }[];
+
+/** Black glass over the reflections, with a grid of lamps under it. Adds its light to what is mirrored below. */
+const pisteMaterial = (u: Record<string, THREE.IUniform>) =>
+  new THREE.ShaderMaterial({
+    glslVersion: THREE.GLSL3,
+    transparent: true,
+    depthWrite: true,
+    blending: THREE.CustomBlending,
+    blendEquation: THREE.AddEquation,
+    blendSrc: THREE.OneFactor,
+    blendDst: THREE.OneFactor,
+    uniforms: { ...U, ...u },
+    vertexShader: "out vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position, 1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }",
+    fragmentShader: /* glsl */ `
+      precision highp float; layout(location=0) out vec4 o0; layout(location=1) out vec4 o1; in vec3 vW;
+      uniform vec3 uLed; uniform vec4 uFeet; uniform vec2 uSide;
+      ${LIGHT}
+      float bar(float x, float w){ float f = fwidth(x) + .0001; return smoothstep(w + f, w - f, abs(x)); }
+      void main(){
+        float p = clamp(pool(vW), 0., 1.);
+        float sh = castLight(vW, vec3(0., 1., 0.));
+        vec3 r = reflect(normalize(vW - cameraPosition), vec3(0., 1., 0.));
+        float fres = .1 + .9 * pow(1. - max(r.y, 0.), 4.);
+        vec3 c = mix(uHouse * .1, vec3(.085, .08, .17), p) * mix(.35, 1., sh);
+        vec3 hit = vW + r * ((10.5 - vW.y) / max(r.y, .02));
+        vec2 g = vec2((fract(hit.x / 2.8 + .5) - .5) * 2.8, abs(hit.z) - 4.2);
+        c += fres * exp(-dot(g, g) * 1.1) * step(abs(hit.x), 9.8) * vec3(.9, .9, 1.);
+        // the grid of lamps, fading to an even glow when it gets too fine to see
+        vec2 cell = vW.xz * 22.; vec2 q = fract(cell) - .5; vec2 at = (floor(cell) + .5) / 22.;
+        float fine = clamp(length(fwidth(cell)) * 1.4, 0., 1.);
+        float dotk = mix(smoothstep(.42, .26, length(q)) * 1.9, .5, fine);
+        vec3 led = vec3(0.);
+        // chevrons run from each end towards the middle
+        float dir = at.x < 0. ? 1. : -1.;
+        float chev = fract((abs(at.x) + abs(at.y) * .9) * .55 + uTime * .32);
+        led += uLed * smoothstep(.2, .0, abs(chev - .5)) * .55 * smoothstep(.6, 6.5, abs(at.x));
+        led += uLed * (.07 + .1 * smoothstep(1.02, 1.2, abs(at.y)));
+        // light gathers under the feet
+        for (int i = 0; i < 2; i++) {
+          vec3 k = i == 0 ? vec3(.235, 1., .48) : vec3(1., .23, .31);
+          float d = length((at - vec2(i == 0 ? uFeet.x : uFeet.y, 0.)) * vec2(1., 1.25));
+          led += k * uFeet.z * (smoothstep(1.3, .1, d) * .3 + smoothstep(.09, 0., abs(d - .78 - .05 * sin(uTime * 3.))) * .55);
+        }
+        // the whole half of whoever scored
+        led += vec3(.235, 1., .48) * uSide.x * smoothstep(3., -7., at.x) * (.35 + .3 * sin(at.x * 3. + uTime * 9.));
+        led += vec3(1., .23, .31) * uSide.y * smoothstep(-3., 7., at.x) * (.35 + .3 * sin(at.x * 3. - uTime * 9.));
+        led += waves(vec3(at.x, 0., at.y)) * 1.1;
+        led *= mix(.6, 1., sh);
+        c += led * dotk;
+        // painted lines
+        float ln = max(max(bar(abs(vW.x) - 2., .03), bar(abs(vW.x) - 5., .03)), bar(abs(vW.x) - 7., .03)) * step(abs(vW.z), 1.02);
+        ln = max(ln, bar(vW.x, .026) * step(.5, fract(vW.z * 4.5 + .25)) * step(abs(vW.z), 1.02));
+        c = mix(c, vec3(.93, .92, .98) * mix(.35, 1., p * sh), ln * .85);
+        o0 = vec4(c, clamp(dot(led, vec3(.4)) * dotk * .6, 0., .8));
+        o1 = vec4(4. / 255., .5, .5, .7);
+      }`,
+  });
 
 export class Arena {
   readonly group = new THREE.Group();
@@ -46,6 +104,14 @@ export class Arena {
   private beamU = { uCol: { value: new THREE.Color("#8f86ff") }, uPower: { value: 0.5 } };
   private ribbonU: { value: number }[] = [];
   private stripGlow: THREE.ShaderMaterial[] = [];
+  private piste: THREE.Mesh;
+  /** The floor of the piste is a screen. */
+  readonly ledU = {
+    uLed: { value: new THREE.Color("#3cff7a") },
+    /** x of his front foot, x of the Bug's, how strongly they light the floor, scroll of the pattern */
+    uFeet: { value: new THREE.Vector4(-2, 2, 1, 0) },
+    uSide: { value: new THREE.Vector2(0, 0) },
+  };
   private lampL: THREE.ShaderMaterial;
   private lampR: THREE.ShaderMaterial;
 
@@ -70,7 +136,7 @@ export class Arena {
     shape.holes.push(hole);
     const floor = new THREE.ShapeGeometry(shape);
     floor.rotateX(-Math.PI / 2);
-    const fl = add(floor, { color: "#3d3690", id: 6, ground: true, line: 0.6 });
+    const fl = add(floor, { color: "#2c2670", id: 6, ground: true, line: 0.6, gloss: 0.5 });
     fl.position.y = FLOOR;
     const zone = (w: number, d: number, c: string, y: number) => {
       const s = new THREE.Shape();
@@ -78,7 +144,7 @@ export class Arena {
       s.holes.push(hole);
       const q = new THREE.ShapeGeometry(s);
       q.rotateX(-Math.PI / 2);
-      add(q, { color: c, id: 7, ground: true, line: 0.7 }).position.y = FLOOR + y;
+      add(q, { color: c, id: 7, ground: true, line: 0.7, gloss: 0.42 }).position.y = FLOOR + y;
     };
     zone(10.2, 4.6, "#6a5fd0", 0.004);
     zone(9.95, 4.35, "#4a41a6", 0.008);
@@ -86,21 +152,15 @@ export class Arena {
     // ---- piste: glossy top, engraved lines, lit edge
     const top = new THREE.PlaneGeometry(15.6, 2.5);
     top.rotateX(-Math.PI / 2);
-    add(top, { color: "#242050", id: 4, ground: true, holes: 0.3, line: 0.9 });
-    const well = add(new THREE.BoxGeometry(15.6, 4, 2.5), { color: "#0d0a20", id: 4, glow: 1, side: THREE.BackSide, line: 0 });
+    g.add((this.piste = new THREE.Mesh(top, pisteMaterial(this.ledU))));
+    this.piste.renderOrder = 8;
+    const well = new THREE.Mesh(new THREE.BoxGeometry(15.6, 4, 2.5), new THREE.ShaderMaterial({
+      glslVersion: THREE.GLSL3, side: THREE.BackSide,
+      vertexShader: "void main(){ gl_Position = projectionMatrix * modelViewMatrix * vec4(position, 1.); }",
+      fragmentShader: "precision highp float; layout(location=0) out vec4 a; layout(location=1) out vec4 b; void main(){ a = b = vec4(0.); }",
+    }));
     well.position.y = -2.02;
-    (well.material as THREE.ShaderMaterial).uniforms.uGlow.value = 0;
-    const line = (x: number, w: number, c = "#ece8f5", l = 2) => {
-      const p = new THREE.PlaneGeometry(w, l);
-      p.rotateX(-Math.PI / 2);
-      const m = add(p, { color: c, id: 4, ground: true, line: 0, polygonOffset: -2 });
-      m.position.set(x, 0.003, 0);
-    };
-    for (let i = -4; i <= 4; i++) {
-      line(0, 0.05, "#ece8f5", 0.11);
-      g.children[g.children.length - 1].position.z = i * 0.22;
-    }
-    line(-2, 0.055); line(2, 0.055); line(-5, 0.055); line(5, 0.055); line(-7, 0.055); line(7, 0.055);
+    g.add(well);
     for (const s of [-1, 1]) {
       const side = box(15.6, 0.34, 0.06, 0, FLOOR / 2, s * 1.25, { color: "#14122a", id: 8 });
       side.position.y = FLOOR / 2 - 0.002;
@@ -174,11 +234,12 @@ export class Arena {
     const beamMat = light(
       `uniform vec3 uCol; uniform float uPower;
        void main(){
-         float side = pow(abs(dot(normalize(vN), normalize(vV))), 1.6);
-         float a = side * pow(vUv2.y, 1.7) * uPower;
-         float b = bayer4(gl_FragCoord.xy / uCell);
-         a = floor(a * 7. + b) / 7.;
-         o0 = vec4(uCol * a, a * .12); o1 = vec4(0.);
+         float side = pow(abs(dot(normalize(vN), normalize(vV))), 2.4);
+         // haze drifting through the light
+         float q = vUv2.x * 6.283, y = vUv2.y * 5.;
+         float haze = .62 + .22 * sin(q * 2. + y * 1.7 - uTime * .7) + .16 * sin(q * 5. - y * 3.1 + uTime * 1.1);
+         float a = side * (pow(vUv2.y, 2.) + .5 * pow(vUv2.y, 14.)) * uPower * haze;
+         o0 = vec4(mix(uCol, vec3(1.), .18) * a * 1.25, a * .14); o1 = vec4(0.);
        }`,
       this.beamU,
     );
@@ -218,7 +279,7 @@ export class Arena {
     const fg = ["#f4f1fb", "#ffc94a", "#1b1530", "#f4f1fb", "#1d2a6b", "#f4f1fb"];
     milestones.forEach((m, i) => {
       const t = new THREE.PlaneGeometry(2.5, 5, 10, 12);
-      const b = add(t, { id: 30 + i, map: banner(m.when, m.title, bg[i % 6], fg[i % 6]), side: THREE.DoubleSide, glow: 0.22 }, this.banners);
+      const b = add(t, { id: 30 + i, map: banner(m.when, m.title, m.icon, bg[i % 6], fg[i % 6]), side: THREE.DoubleSide, glow: 0.42 }, this.banners);
       const mat = b.material as THREE.ShaderMaterial;
       mat.vertexShader = mat.vertexShader
         .replace("void main(){", "uniform float uTime;\nvoid main(){")
@@ -266,6 +327,7 @@ export class Arena {
       b.mesh.quaternion.setFromUnitVectors(down, v);
     }
     this.ribbonU.forEach((u, i) => (u.value = time * (i ? -0.004 : 0.006)));
+    this.ledU.uLed.value.copy(o.strip);
     this.stripGlow.forEach((m) => m.uniforms.uColor.value.copy(o.strip));
     const set = (m: THREE.ShaderMaterial, on: boolean, a: string, b: string) => {
       m.uniforms.uColor.value.set(on ? a : b);
