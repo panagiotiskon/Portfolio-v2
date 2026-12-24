@@ -1,5 +1,6 @@
+import Link from "next/link";
 import type { Ref } from "react";
-import { LINKS } from "@/lib/en-garde/content";
+import { LINKS, TO_3D } from "@/lib/en-garde/content";
 import { lampStyle, type Hud } from "@/lib/en-garde/hud";
 
 type Props = {
@@ -46,18 +47,27 @@ export function MobileHud({ hud, hudRef, menuOpen, menuTop, onToggleMenu, onJump
         className="absolute inset-x-0 top-0 z-6 bg-ink pt-[env(safe-area-inset-top)] pr-[max(10px,env(safe-area-inset-right))] pl-[max(10px,env(safe-area-inset-left))] shadow-[0_3px_0_0_var(--color-edge)]"
       >
         <div className="grid h-11.25 grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2">
-          {/* round on top, the section it stands for underneath: "R3/6" alone means nothing to a visitor */}
-          <div className="flex min-w-0 flex-col items-start gap-1 justify-self-start">
-            <span
-              className={`font-pixel text-ps-12 whitespace-nowrap transition-[background-color,box-shadow] duration-300 ${hud.roundPop ? "bg-gold shadow-[0_0_0_3px_var(--color-gold)]" : "shadow-[0_0_0_3px_transparent]"}`}
-              style={{ color: hud.roundPop ? "var(--color-ink)" : hud.shortColor }}
-            >
-              {hud.short}
-            </span>
-            <span className="font-vt text-vt-sm/none whitespace-nowrap text-muted">
-              <span className="max-[359px]:hidden">{hud.section}</span>
-              <span className="hidden max-[359px]:inline">{hud.sectionAbbr}</span>
-            </span>
+          <div className="flex min-w-0 items-center gap-1.5 justify-self-start max-[359px]:gap-1">
+            {/* the tap area runs to the edge of the screen; the narrowest phones only have room for the arrow */}
+            <Link href="/" aria-label={TO_3D} className="-ml-2.5 flex h-11 flex-none items-center pl-2.5 font-pixel text-[8px] text-fg no-underline">
+              <span className="flex h-7 items-center gap-0.5 bg-raised px-1">
+                <span aria-hidden="true">◀</span>
+                <span className="max-[359px]:hidden">3D</span>
+              </span>
+            </Link>
+            {/* round on top, the section it stands for underneath: "R3/6" alone means nothing to a visitor */}
+            <div className="flex min-w-0 flex-col items-start gap-1">
+              <span
+                className={`font-pixel text-ps-12 whitespace-nowrap transition-[background-color,box-shadow] duration-300 ${hud.roundPop ? "bg-gold shadow-[0_0_0_3px_var(--color-gold)]" : "shadow-[0_0_0_3px_transparent]"}`}
+                style={{ color: hud.roundPop ? "var(--color-ink)" : hud.shortColor }}
+              >
+                {hud.short}
+              </span>
+              <span className="font-vt text-vt-sm/none whitespace-nowrap text-muted">
+                <span className="max-[389px]:hidden">{hud.section}</span>
+                <span className="hidden max-[389px]:inline">{hud.sectionAbbr}</span>
+              </span>
+            </div>
           </div>
           <div role="img" aria-label={hud.scoreAria} className="flex items-center gap-2">
             <span className="h-3.5 w-4" style={lampStyle(hud.greenOn, "green")} />

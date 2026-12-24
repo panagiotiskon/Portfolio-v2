@@ -92,16 +92,16 @@ function ProjectBout({ project: p, reveal }: { project: Project; reveal: Reveal 
 // ---------------------------------------------------------------- art
 
 function Art({ kind, accent, brand }: { kind: ProjectArt; accent: string; brand: string }) {
-  if (kind === "whistle") return <WhistleArt />;
+  if (kind === "cards") return <CardsArt />;
   if (kind === "parcels") return <ParcelsArt accent={accent} />;
   return <NetworkArt accent={accent} brand={brand} />;
 }
 
-/** FencingRef: the referee's whistle + the terminal. */
-function WhistleArt() {
+/** FencingRef: the referee's three cards + the terminal. */
+function CardsArt() {
   return (
     <div className="flex items-center gap-2.5">
-      <PixelIcon name="whistle" size={52} />
+      <PixelIcon name="cards" size={52} />
       <span className="font-pixel text-[14px] text-gold">+</span>
       <PixelIcon name="term" size={52} />
     </div>

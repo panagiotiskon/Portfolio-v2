@@ -1,8 +1,8 @@
 # FENCE_THE_BUG.EXE — Portfolio v2
 
-A scroll-driven, pixel-art fencing bout. Each scroll beat the fencer lunges at a target; every hit reveals the next portfolio card.
+A lost 1999 fencing game that turned out to be a portfolio. A low-poly arena is the menu: the scoreboard holds the projects, the ad boards the jobs, the trophy table the trophies. The instruction manual under it has every fact in plain HTML. The 2D original lives at `/classic`.
 
-Built with Next.js (App Router), React, TypeScript and Tailwind CSS v4.
+Built with Next.js (App Router), React, TypeScript, three.js and Tailwind CSS v4.
 
 ## Getting started
 
@@ -24,13 +24,16 @@ On Vercel it falls back to the production domain.
 src/
 ├─ app/
 │  ├─ layout.tsx            fonts (Press Start 2P, VT323), metadata
-│  ├─ page.tsx              renders <EnGarde /> + Person JSON-LD
+│  ├─ page.tsx              the 3D game + manual + Person JSON-LD
+│  ├─ classic/page.tsx      the 2D original (<EnGarde />)
 │  ├─ robots.ts, sitemap.ts robots.txt and sitemap.xml
-│  ├─ opengraph-image.tsx   generated social share card
+│  ├─ opengraph-image.png   share card: a capture of the title screen
 │  ├─ icon.png, apple-icon.png
 │  └─ globals.css           design tokens, responsive type scale, pixel-border utilities
 ├─ lib/site.ts             site URL + SEO copy
-├─ lib/en-garde/            framework-free engine (no React)
+├─ lib/arcade/              3D game engine (three.js, no React); see CLAUDE.md
+├─ components/arcade/       stage, menus, manual, scroll wiring
+├─ lib/en-garde/            2D engine (no React), plus content.ts, shared by both
 │  ├─ content.ts            ALL portfolio copy: bio, stats, skills, jobs, projects, trophies, links
 │  ├─ rounds.ts             card ids + which cards each round reveals (derived from content)
 │  ├─ layout.ts             viewport → scroll timeline (segments, snap points, card windows)

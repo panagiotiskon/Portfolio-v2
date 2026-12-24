@@ -1,4 +1,6 @@
+import Link from "next/link";
 import type { Ref } from "react";
+import { TO_3D } from "@/lib/en-garde/content";
 import { lampStyle, type Hud } from "@/lib/en-garde/hud";
 import { TOTAL_ROUNDS } from "@/lib/en-garde/rounds";
 import { PixelIcon } from "../ui";
@@ -15,15 +17,24 @@ export function DesktopHud({ hud, hudRef, onJump }: Props) {
   return (
     <header ref={hudRef} className="absolute inset-x-0 top-0 z-6 bg-ink pt-[max(10px,env(safe-area-inset-top))] pr-[max(14px,env(safe-area-inset-right))] pb-2.5 pl-[max(14px,env(safe-area-inset-left))] shadow-[0_4px_0_0_var(--color-edge)]">
       <div className="grid grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)] items-center gap-2.5">
-        <div className="flex min-w-0 flex-col gap-1.5">
-          <span
-            className={`self-start font-pixel text-ps-11 transition-[background-color,color,box-shadow] duration-300 ${hud.roundPop ? "bg-gold text-ink shadow-[0_0_0_4px_var(--color-gold)]" : "text-gold shadow-[0_0_0_4px_transparent]"}`}
-          >
-            ROUND {hud.round}/{TOTAL_ROUNDS}
-          </span>
-          <span className="overflow-hidden font-pixel text-ps-8 text-ellipsis whitespace-nowrap" style={{ color: hud.subColor }}>
-            {hud.sub}
-          </span>
+        <div className="@container min-w-0">
+          <div className="flex items-center gap-3.5 @max-[340px]:gap-2">
+            <Link href="/" aria-label={TO_3D} className={`${SMALL_BTN} flex-none gap-1.5 bg-raised px-2 py-2.5 text-fg no-underline hover:bg-lime hover:text-ink`}>
+              <span aria-hidden="true">◀</span>
+              <span className="@max-[340px]:hidden">{TO_3D}</span>
+              <span className="hidden @max-[340px]:inline">3D</span>
+            </Link>
+            <div className="flex min-w-0 flex-col gap-1.5">
+              <span
+                className={`self-start font-pixel text-ps-11 whitespace-nowrap transition-[background-color,color,box-shadow] duration-300 ${hud.roundPop ? "bg-gold text-ink shadow-[0_0_0_4px_var(--color-gold)]" : "text-gold shadow-[0_0_0_4px_transparent]"}`}
+              >
+                ROUND {hud.round}/{TOTAL_ROUNDS}
+              </span>
+              <span className="overflow-hidden font-pixel text-ps-8 text-ellipsis whitespace-nowrap" style={{ color: hud.subColor }}>
+                {hud.sub}
+              </span>
+            </div>
+          </div>
         </div>
 
         <Scoreboard hud={hud} />

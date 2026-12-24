@@ -12,7 +12,8 @@ const ICONS: Record<Exclude<IconName, "badgeG" | "orbG">, Grid> = {
   star: [".....kk.....", "....kggk....", "....kggk....", "kkkkkggkkkkk", "kggggggggggk", ".kggggwgggk.", "..kgggwggk..", "..kggggggk..", ".kgggkkgggk.", ".kggk..kggk.", "kggk....kggk", "kkk......kkk"],
   medal: ["kbbk....kbbk", ".kbbk..kbbk.", "..kbbkkbbk..", "...kbbbbk...", "....kkkk....", "...kggggk...", "..kgggwggk..", "..kggwgggk..", "..kgggggdk..", "...kgggdk...", "....kkkk....", "............"],
   globe: ["....kkkk....", "..kkbGGbkk..", ".kbbGGGbbbk.", ".kbGGbbbGbk.", "kbbGbbbGGbbk", "kbbbbbGGGbbk", "kbGGbbbGbbbk", "kbGGGbbbbbbk", ".kbGGbbbbbk.", ".kbbbbbGbbk.", "..kkbbbbkk..", "....kkkk...."],
-  whistle: ["............", "............", "......kkkkkk", "....kkssssk.", "..kksswwsk..", ".ksssssssk..", "kssskkssk...", "ksssksssk...", "kssssssk....", ".ksssssk....", "..kkkkk.....", "............"],
+  // pale edges: the black card has to show on dark panels
+  cards: ["wwwwww......", "wggggw......", "wggwwwwww...", "wggwrrrrw...", "wggwrrwwwwww", "wggwrrwkkkkw", "wggwrrwkkkkw", "wwwwrrwkkkkw", "...wrrwkkkkw", "...wwwwkkkkw", "......wkkkkw", "......wwwwww"],
   diploma: ["............", "............", "..........kk", "........kkpk", "......kkppk.", "....kkpppk..", "..kkppppk...", "kkpppprk....", "kppppkrk....", "kpppk.rrk...", ".kkk...rk...", "............"],
   badge: ["...kkkkkk...", "..kGGGGGGk..", ".kGGGwwGGGk.", "kGGGGwwGGGGk", "kGwwwwwwwwGk", "kGGwwwwwwGGk", "kGGGwwwwGGGk", "kGGwwkkwwGGk", ".kGwkGGkwGk.", "..kGGGGGGk..", "...kkkkkk...", "............"],
   orb: ["....kkkk....", "..kkGGGGkk..", ".kGGwwGGGGk.", ".kGwwGGGGGk.", "kGGwGGGGGGGk", "kGGGGGGGGGGk", "kGGGGGGGGGDk", "kGGGGGGGGGDk", ".kGGGGGGGDk.", ".kGGGGGGDDk.", "..kkGDDDkk..", "....kkkk...."],

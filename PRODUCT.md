@@ -20,13 +20,15 @@ A visit counts as a success when the visitor does one or more of these:
 2. opens the work: FencingRef, myField, ConnectIn, GitHub;
 3. remembers the site, because the fencing bout is memorable and gets shared.
 
+When these conflict, **being memorable wins**: the shareable experience outranks fast contact.
+
 ## Positioning
 
-"The developer who fences." The whole portfolio is played as a scroll-driven pixel-art sabre bout ("FENCE_THE_BUG.EXE"): each scroll beat is a lunge, and each touch reveals the next card. A generic dev portfolio could not truthfully copy this. It rests on 18 years of real sabre (10 at a professional level, national team, international referee), and the site's engineering is itself a demonstration of frontend craft.
+"The developer who fences." The whole portfolio is played as a sabre final against a bug ("FENCE_THE_BUG.EXE"): the arena is the menu, and each stage costs the Bug one touch. A generic dev portfolio could not truthfully copy this. It rests on 18 years of real sabre (10 at a professional level, national team, international referee), and the site's engineering is itself a demonstration of frontend craft.
 
 ## Operating Context
 
-- One page, read top to bottom by scrolling. The bout is a 5-touch pool bout that ends 5–4, and the HUD shows round, score and a section menu.
+- One page: the game (title, arena, five stages), then an instruction manual with every fact in plain reading order. Scrolling is the main way through and plays the fights, forwards and back; menu, keys and objects in the hall are shortcuts. The bout ends 5–4. No content is ever locked behind play.
 - Visitors arrive from CVs, LinkedIn, GitHub and direct shares. Both desktop and phone use matter; phones (< 600px) get their own HUD and type scale.
 
 ## Capabilities and Constraints
@@ -39,8 +41,10 @@ A visit counts as a success when the visitor does one or more of these:
 
 ## Brand Commitments
 
-- **Pixel-art / 8-bit world is binding:** Press Start 2P and VT323 type, the CRT effect, and game framing (rounds, HUD, "character select", "trophy room").
-- **Voice:** game-flavoured labels around plain, first-person, factual bio and project copy.
+- **World (decided 2026-12-23):** a lost late-90s console game. The home page is a low-poly 3D fencing arena; the 2D pixel original stays at `/classic`. Not wanted: photorealism, cinematic or polished 3D, corporate minimalism, glassmorphism.
+- **Still binding in both:** Press Start 2P and VT323 type, pixel rendering, and game framing (score, stages, "Player 1", trophy table).
+- **Tone:** funky professional. The joke is treating a portfolio as a world final; the facts stay plain and credible.
+- **Voice:** game-flavoured labels around plain, factual bio and project copy. The bio speaks in first person ("I build").
 - **Name and title:** FENCE_THE_BUG.EXE. Tagline: "The developer who fences".
 
 ## Evidence on Hand
@@ -53,7 +57,8 @@ A visit counts as a success when the visitor does one or more of these:
 
 ## Product Principles
 
-1. **Contact is never more than one step away.** Recruiters must find role, stack and email fast, even inside the game.
-2. **The game serves the story.** Every playful layer must still carry real facts about the work and the person.
-3. **The build is the proof.** Performance, polish and detail are part of the pitch to engineering leads.
-4. **Truth only.** Use real dates, real titles and real results. Leave a gap rather than inflate it.
+1. **Memorable first.** When the experience and speed to contact pull apart, protect the experience.
+2. **Contact stays one step away.** Within that, recruiters must still find role, stack and email fast, even inside the game.
+3. **The game serves the story.** Every playful layer must still carry real facts about the work and the person.
+4. **The build is the proof.** Performance, polish and detail are part of the pitch to engineering leads.
+5. **Truth only.** Use real dates, real titles and real results. Leave a gap rather than inflate it.
