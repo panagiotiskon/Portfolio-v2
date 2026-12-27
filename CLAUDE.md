@@ -20,7 +20,7 @@ There is no test suite.
 
 ## Stack notes
 
-Next.js 16 (App Router), React 19, Tailwind CSS v4 via `@tailwindcss/turbopack`. `next.config.ts` turns on `cacheComponents` and `partialPrefetching`. As AGENTS.md says, check `node_modules/next/dist/docs/` before using Next APIs. Path alias: `@/*` → `src/*`.
+Next.js 16 (App Router), React 19, Tailwind CSS v4 via `@tailwindcss/turbopack`. `next.config.ts` holds the static export for GitHub Pages (only when `PAGES_BASE_PATH` is set) and the Tailwind loader. As AGENTS.md says, check `node_modules/next/dist/docs/` before using Next APIs. Path alias: `@/*` → `src/*`.
 
 `NEXT_PUBLIC_SITE_URL` sets canonical URLs, sitemap, robots and OG. It falls back to `VERCEL_PROJECT_PRODUCTION_URL`, then to localhost (`src/lib/site.ts`).
 
@@ -28,6 +28,7 @@ Next.js 16 (App Router), React 19, Tailwind CSS v4 via `@tailwindcss/turbopack`.
 
 `src/app/page.tsx` renders `<Arcade>` (client: the pinned stage) around `<Manual>` (server HTML with every fact, also the fallback without WebGL or script). The look is a lost 1999 console game: see `DESIGN.md`. Engine in `src/lib/arcade/` (three.js, no React):
 
+- `stages.ts`: the stage order (`STOPS`) and the side each menu window opens on (`SIDE`), shared by the page and the engine. Keep three.js out of it: the page loads it first, the engine arrives later.
 - `ps1.ts`: the look. Vertex light, filtered textures (`toTexture` in `tex.ts`), a picture of about 240 lines with 4x smoothed edges but square output pixels, no vertex snap or texture bend, 15-bit colour with ordered dither, and the 8-bit/16-bit boot (`uGen`). Colour management is off: hex values are display values. Meshes on layer 1 (lettering) draw over the hall.
 - `mesh.ts` builds geometry from loose triangles; `tex.ts` paints every texture in code (faces included). No model or texture files.
 - `rig.ts`: the cast. Poses are the 2D original's twelve joints in the same art pixels, given depth by `lift()`.
@@ -83,6 +84,7 @@ Convert with `boutY(L, pageY)` and `pageY(L, boutY)`. Mixing the two is the most
 
 ## Where things live
 
+- Shared by both sites, in `src/components/`: `ExternalLink`, `useCopyEmail`, `useReducedMotion`. `arcade.css` names its ink and font stack `--night` and `--pixel`.
 - Design tokens (`bg-ink`, `text-gold`, `text-lime`, `font-pixel`, `font-vt`), the responsive type scale and pixel-border utilities: `src/app/globals.css`. Fonts (Press Start 2P, VT323) load in `layout.tsx`.
 - Pixel sprites and dither helpers: `pixel.ts`. 12×12 icons rasterised to data URLs: `icons.ts`. Company logos as pixel grids: `logos.ts`.
 - Portrait: `public/portrait.png` (square, shown at 128×128, pixelated).
