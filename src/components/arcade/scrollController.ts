@@ -50,6 +50,7 @@ export class ScrollController {
   private grip: Grip = "none";
   private fingerY = 0;
   private listeners = new AbortController();
+  private finger = new AbortController();
 
   constructor(private options: Options) {
     this.lastPosition = pagePosition(options.track);
@@ -70,6 +71,7 @@ export class ScrollController {
 
   dispose() {
     this.listeners.abort();
+    this.finger.abort();
     window.clearTimeout(this.settleTimer);
   }
 
@@ -165,10 +167,23 @@ export class ScrollController {
     this.push(pixels, event.timeStamp, isNewPush, WHEEL_PIXELS_TO_NEXT_STEP);
   };
 
-  private onTouchStart = ({ touches }: TouchEvent) => {
+  private onTouchStart = ({ touches, target }: TouchEvent) => {
     this.grip = touches.length === 1 ? "new" : "none";
     this.fingerY = touches[0].clientY;
+    this.followFingerOnRemoved(target as Node);
   };
+
+  private followFingerOnRemoved(target: Node) {
+    this.finger.abort();
+    this.finger = new AbortController();
+    const { signal } = this.finger;
+    const ifRemoved = (handle: (event: TouchEvent) => void) => (event: Event) => {
+      if (!target.isConnected) handle(event as TouchEvent);
+    };
+    target.addEventListener("touchmove", ifRemoved(this.onTouchMove), { passive: false, signal });
+    target.addEventListener("touchend", ifRemoved(this.onTouchEnd), { signal });
+    target.addEventListener("touchcancel", ifRemoved(this.onTouchEnd), { signal });
+  }
 
   // a finger holds the fight directly: stop moving and time stops with you
   private onTouchMove = (event: TouchEvent) => {
@@ -197,6 +212,7 @@ export class ScrollController {
 
   private onTouchEnd = () => {
     this.grip = "none";
+    this.finger.abort();
     this.options.getGame()?.release();
   };
 

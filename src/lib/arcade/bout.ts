@@ -14,6 +14,8 @@ import {
   sample,
   STEAL,
   TOUCHES,
+  WALK_SECONDS,
+  walkBetween,
   type Move,
   type Places,
   type Reactions,
@@ -43,6 +45,7 @@ type Crew = {
   tell: (change: Partial<View>) => void;
   aimCamera: (seconds: number) => void;
 };
+type Walk = ReturnType<typeof walkBetween> & { time: number; startPoses: Touch["startPoses"]; from: Places };
 type Theft = { time: number; startX: number; startPose: Pose; landed: boolean };
 
 export class Bout {
@@ -54,6 +57,7 @@ export class Bout {
   creep = 0;
   readonly tempo = new Tempo();
   private theft: Theft | null = null;
+  private homecoming: Walk | null = null;
   private sinceArrival = 0;
   private freeze = 0;
   private stun = 0;
@@ -82,6 +86,7 @@ export class Bout {
     const canFight = !this.crew.reducedMotion && !this.touch;
     this.stageIndex = to;
     this.theft = null;
+    this.homecoming = null;
     this.crew.cast.bug.rig.yaw = 0;
     this.tempo.hurrying = false;
     this.crew.sfx.play("whoosh");
@@ -109,7 +114,7 @@ export class Bout {
     const leavingTitle = from === 0;
     this.touch = null;
     this.updateRewindShout();
-    this.settle();
+    this.settle(this.isOnPiste(from) && this.isOnPiste(to));
     tell({ stop: this.stage, open: false });
     aimCamera(leavingTitle ? 1.5 : 0.95);
 
@@ -180,11 +185,15 @@ export class Bout {
     if (this.touch?.move.ko && this.touch.direction > 0) this.crew.effects.photo();
     this.touch = null;
     this.updateRewindShout();
-    this.settle();
+    this.settle(this.isOnPiste(this.stageIndex));
     this.crew.aimCamera(0.95);
   }
 
-  settle() {
+  private isOnPiste(stageIndex: number) {
+    return STOPS[stageIndex] !== "title" && STOPS[stageIndex] !== "contact";
+  }
+
+  settle(onFoot = false) {
     const { cast, effects, venue, reducedMotion, tell } = this.crew;
     const landed = touchesLanded(this.stageIndex);
     this.score = [landed, Math.max(0, landed - 1)];
@@ -193,9 +202,20 @@ export class Bout {
     cast.bug.mood("smug");
     if (reducedMotion) effects.dim();
     cast.standUp();
-    this.places = this.restingPlaces();
+    if (onFoot && !reducedMotion) this.walkHome();
+    else this.places = this.restingPlaces();
     venue.settle(this.stage, this.time, reducedMotion);
     tell({ score: this.score, lamp: null, steal: "" });
+  }
+
+  private walkHome() {
+    const { panos, bug } = this.crew.cast;
+    this.homecoming = {
+      ...walkBetween(this.places, this.restingPlaces()),
+      time: 0,
+      from: this.places,
+      startPoses: { panos: panos.rig.now.slice(), bug: bug.rig.now.slice() },
+    };
   }
 
   private restingPlaces(): Places {
@@ -256,10 +276,10 @@ export class Bout {
     const panos = this.crew.cast.panos.rig;
     const bug = this.crew.cast.bug.rig;
 
-    touch.time = Math.max(0, touch.time + touch.direction * dt * this.playbackSpeed(touch));
+    touch.time = this.nextTouchTime(touch, dt);
     this.places = {
-      panos: sample(move.panos, touch.time, startPoses.panos, startPlaces.panos, panos.now),
-      bug: sample(move.bug, touch.time, startPoses.bug, startPlaces.bug, bug.now),
+      panos: sample(move.panos, touch.time, startPoses.panos, startPlaces.panos, panos.now, 1),
+      bug: sample(move.bug, touch.time, startPoses.bug, startPlaces.bug, bug.now, -1),
     };
     this.placeFighters(touch);
     this.playClashes(touch);
@@ -268,6 +288,13 @@ export class Bout {
 
     const finished = touch.direction > 0 ? touch.time >= move.end : touch.time <= 0;
     if (finished) this.finishTouch();
+  }
+
+  private nextTouchTime(touch: Touch, dt: number) {
+    const { move, time, direction } = touch;
+    const next = Math.max(0, time + direction * dt * this.playbackSpeed(touch));
+    const landsThisFrame = time < move.hit && next > move.hit;
+    return landsThisFrame ? move.hit : next;
   }
 
   private playbackSpeed({ move, time, direction }: Touch) {
@@ -289,7 +316,7 @@ export class Bout {
     }
 
     const [firstThud, secondThud] = move.thuds ?? [];
-    const bounce = secondThud ? arc([firstThud, secondThud, 0.3], time) : 0;
+    const bounce = secondThud ? arc([firstThud, secondThud, move.ko ? 0.3 : 0.09], time) : 0;
     bug.position.set(this.places.bug, PISTE_Y + arc(move.bugJump, time) + bounce, 0);
     bug.rotation.y = 0;
     if (move.bugSpin) {
@@ -350,8 +377,9 @@ export class Bout {
     }
   }
 
-  private hitPoint({ move }: Touch) {
-    return point.set(this.places.bug - 0.35, (move.hitHeight ?? 1) + PISTE_LIFT, 0.2);
+  private bladeTip(rig: Rig) {
+    rig.apply();
+    return point.copy(rig.tip).setZ(rig.tip.z + 0.15);
   }
 
   private scoreHit(touch: Touch) {
@@ -361,7 +389,7 @@ export class Bout {
 
     this.score = [landed, landed - 1];
     cast.bug.mood("ouch");
-    effects.burst(this.hitPoint(touch), this.time, 3, "#c8ffd9");
+    effects.burst(this.bladeTip(cast.panos.rig), this.time, 3, "#c8ffd9");
     if (!isLastTouch) venue.blaze(1.25);
     camera.shake = isLastTouch ? 0.3 : 0.2;
     this.freeze = isLastTouch ? 0.34 : 0.13;
@@ -382,7 +410,7 @@ export class Bout {
     this.score = [landed - 1, landed - 1];
     cast.bug.mood("smug");
     venue.show = { kind: "versus" };
-    effects.burst(this.hitPoint(touch), this.time, 0.8);
+    effects.burst(this.bladeTip(cast.panos.rig), this.time, 0.8);
     tell({ score: this.score, lamp: null });
   }
 
@@ -399,7 +427,7 @@ export class Bout {
     this.cue(touch, "slash", move.slash?.[0], () => sfx.play("slash"));
     move.thuds?.forEach((at, i) => {
       this.cue(touch, `thud${i}`, at, () => {
-        camera.shake = i === 0 ? 0.3 : 0.08;
+        camera.shake = i > 0 ? 0.08 : move.ko ? 0.3 : 0.12;
         sfx.play("thud");
       });
     });
@@ -461,13 +489,15 @@ export class Bout {
     const bugReaction = this.reactions.bug;
 
     if (this.stage === "title") this.crossBlades(dt);
+    else if (this.homecoming) this.playHomecoming(this.homecoming, dt);
     else this.spar(dt);
 
     const knockedUp = this.stun > 0.6 ? 0.16 : 0;
     const bugHop = Math.abs(Math.sin(bugReaction * 9)) * 0.3;
     panos.root.position.set(this.places.panos, PISTE_Y + knockedUp, 0);
     bug.root.position.set(this.places.bug, PISTE_Y + bugHop, 0);
-    panos.root.rotation.y = this.stage === "about" ? -0.75 : 0;
+    const turned = this.stage === "about" && !this.homecoming ? -0.75 : 0;
+    panos.root.rotation.y = approach(panos.root.rotation.y, turned, reducedMotion ? 1 : Math.min(1, dt * 9));
     bug.root.rotation.y = bugReaction * 7;
     panos.yaw = approach(panos.yaw, this.panosLooksAt(), reducedMotion ? 1 : Math.min(1, dt * 8));
     bug.yaw = this.stage === "title" ? -0.85 : 0;
@@ -496,6 +526,16 @@ export class Bout {
     cast.pose(cast.bug.rig, panosPushes ? "lock" : "lockPush", dt, 9);
     this.places = this.restingPlaces();
     effects.crossedBlades(this.time, reducedMotion, panosPushes);
+  }
+
+  private playHomecoming(walk: Walk, dt: number) {
+    const { panos, bug } = this.crew.cast;
+    walk.time += dt * Math.max(1, this.tempo.value);
+    this.places = {
+      panos: sample(walk.panos, walk.time, walk.startPoses.panos, walk.from.panos, panos.rig.now, 1),
+      bug: sample(walk.bug, walk.time, walk.startPoses.bug, walk.from.bug, bug.rig.now, -1),
+    };
+    if (walk.time >= WALK_SECONDS) this.homecoming = null;
   }
 
   private spar(dt: number) {
@@ -527,7 +567,7 @@ export class Bout {
 
   private playTheft(theft: Theft, dt: number) {
     theft.time += dt;
-    this.places.bug = sample(STEAL.bug, theft.time, theft.startPose, theft.startX, this.crew.cast.bug.rig.now);
+    this.places.bug = sample(STEAL.bug, theft.time, theft.startPose, theft.startX, this.crew.cast.bug.rig.now, -1);
     if (theft.time >= STEAL.hit && !theft.landed) {
       theft.landed = true;
       this.scoreTheft();
@@ -547,7 +587,9 @@ export class Bout {
     venue.hype = 0.9;
     sfx.play("steal");
     if (this.stage === "about") {
-      effects.burst(point.set(this.places.panos + 0.35, 1.05 + PISTE_LIFT, 0.2), this.time, 0.8, "#ff8a95");
+      const bug = this.crew.cast.bug.rig;
+      bug.root.position.x = this.places.bug;
+      effects.burst(this.bladeTip(bug), this.time, 0.8, "#ff8a95");
       camera.shake = 0.05;
     }
     tell({ score: this.score, lamp: 1, steal: GAME.steals[this.stage] ?? "" });

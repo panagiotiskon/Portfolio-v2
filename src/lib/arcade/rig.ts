@@ -27,8 +27,8 @@ export const POSES = {
   bob: lift(I1),
   prep: lift(L1),
   reach: lift(L2),
-  lunge: lift(LX),
-  deep: lift({ ...LX, hip: [30, 37], neck: [36, 28], head: [39, 25], fe: [42, 28], fh: [48, 27], tip: [66, 32], fk: [38, 35], ff: [40, 44], bk: [21, 41] }),
+  lunge: lift({ ...LX, fe: [37, 25], fh: [43, 23], tip: [60, 22.5] }),
+  deep: lift({ ...LX, hip: [30, 37], neck: [36, 28], head: [39, 25], fe: [42, 27], fh: [48, 25], tip: [66, 23], fk: [38, 35], ff: [40, 44], bk: [21, 41] }),
   stand: lift(STAND),
   salute: lift(s({ fe: [25, 19], fh: [26, 12], tip: [27, -7] })),
   swish: lift(s({ fe: [27, 18], fh: [33, 23], tip: [49, 35] })),
@@ -81,6 +81,15 @@ export const mixPose = (out: Pose, a: Pose, b: Pose, t: number) => {
   for (let i = 0; i < 36; i++) out[i] = a[i] + (b[i] - a[i]) * t;
   return out;
 };
+
+export function moveFoot(pose: Pose, side: "f" | "b", forward: number, up: number) {
+  const foot = JOINTS.indexOf(`${side}f`) * 3;
+  const knee = JOINTS.indexOf(`${side}k`) * 3;
+  pose[foot] += forward;
+  pose[foot + 1] += up;
+  pose[knee] += forward / 2;
+  pose[knee + 1] += up / 2;
+}
 
 // ---------------------------------------------------------------- pieces
 /** Closed and rounded at both ends, so a bent knee or elbow shows no hole. */
