@@ -157,9 +157,9 @@ html:has(.arcade) { scroll-snap-type: none; }
 .mail { user-select: all; overflow-wrap: anywhere; color: #fff; }
 .count { display: grid; grid-template-columns: 1fr auto; gap: 12px 20px; align-items: center; }
 .count h2 { font-size: clamp(18px, 2vw, 28px); color: var(--color-gold); }
-.count b { font: 400 clamp(44px, 5vw, 72px) / 1 var(--pixel); color: #fff; text-shadow: 4px 4px 0 var(--color-crimson); }
+.count b { font: 400 clamp(44px, 5vw, 72px) / 1 var(--pixel); color: #fff; text-shadow: 4px 4px 0 var(--color-crimson); will-change: transform; }
 .count p { grid-area: 2 / 1 / 3 / -1; align-self: start; }
-.count p[data-on="0"] { visibility: hidden; }
+.count [data-on="0"] { visibility: hidden; }
 .win .mail { font-size: 28px; line-height: 1.1; }
 
 /* ---------------------------------------------------------------- controls */

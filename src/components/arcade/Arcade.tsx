@@ -87,7 +87,7 @@ function Continue({ run }: { run: boolean }) {
   return (
     <div className="count">
       <h2>{GAME.contact.title}</h2>
-      <b aria-hidden="true">{Math.max(n, 0)}</b>
+      <b aria-hidden="true" data-on={n < 0 ? 0 : 1}>{Math.max(n, 0)}</b>
       <p data-on={n ? 1 : 0}>{VICTORY_PITCH}</p>
       <p data-on={n ? 0 : 1}>{GAME.contact.zero}</p>
     </div>
