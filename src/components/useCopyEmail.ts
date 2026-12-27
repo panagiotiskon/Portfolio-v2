@@ -3,7 +3,6 @@ import { LINKS } from "@/lib/en-garde/content";
 
 export type CopyState = "idle" | "copied" | "failed";
 
-/** Copies the email address and says how it went, for `ms`. */
 export function useCopyEmail(ms: number): [CopyState, () => void] {
   const [state, setState] = useState<CopyState>("idle");
   useEffect(() => {

@@ -7,5 +7,4 @@ const subscribe = (f: () => void) => {
   return () => m.removeEventListener("change", f);
 };
 
-/** The visitor's OS setting, live. False on the server. */
 export const useReducedMotion = () => useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => false);

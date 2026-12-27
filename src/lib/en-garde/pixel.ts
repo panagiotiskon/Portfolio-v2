@@ -258,7 +258,6 @@ export function drawStep(c: Ctx, x: number, y: number, w: number, h: number, fac
 }
 
 // ---------------------------------------------------------------- the bug (opponent)
-/** Small enough to be drawn by hand: a pixel, a box, a thin line. */
 const brush = (c: Ctx) => ({
   P: (x: number, y: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, 1, 1); },
   R: (x: number, y: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, w, h); },

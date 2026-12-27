@@ -265,7 +265,6 @@ export const board = (ad: Ad) =>
     px(c, "#ffffff", [0, 0, 128, 1]);
     px(c, "#1b1530", [0, 39, 128, 1]);
   });
-/** Width of a placard's picture; it is 16 high. The board it goes on has the same shape. */
 export const placardW = (s: string) => Math.max(32, s.length * 8 + 8);
 export const placard = (s: string, bg: string, ink: string) => {
   const w = placardW(s);
