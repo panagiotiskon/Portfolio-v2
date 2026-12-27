@@ -258,10 +258,14 @@ export function drawStep(c: Ctx, x: number, y: number, w: number, h: number, fac
 }
 
 // ---------------------------------------------------------------- the bug (opponent)
+/** Small enough to be drawn by hand: a pixel, a box, a thin line. */
+const brush = (c: Ctx) => ({
+  P: (x: number, y: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, 1, 1); },
+  R: (x: number, y: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, w, h); },
+  LN: (p: Pt, q: Pt, col: string) => { c.fillStyle = col; line(c, p, q, 0); },
+});
 export function drawCryBug(c: Ctx, cx: number, gy: number, f: number) {
-  const P = (x: number, y: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, 1, 1); };
-  const R = (x: number, y: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-  const LN = (p: Pt, q: Pt, col: string) => { c.fillStyle = col; line(c, p, q, 0); };
+  const { P, R, LN } = brush(c);
   const sob = f % 2 === 1, by = gy - 5 + (sob ? 1 : 0), leg = "#6d6889", tear = "#4f7fb8";
   R(cx - 7, gy + 1, 15, 1, "#141225"); R(cx - 5, gy + 1, 3, 1, "#33507a"); R(cx + 3, gy + 1, 3, 1, "#33507a");
   LN([cx + 8, gy], [cx + 12, gy - 1], "#8a91a6"); R(cx + 7, gy - 1, 1, 2, "#6f7790"); LN([cx + 14, gy], [cx + 16, gy], "#8a91a6");
@@ -301,9 +305,7 @@ export function drawBug(C: Ctx, X: number, GY: number, b: BugState) {
   const c = bugBuf.getContext("2d")!;
   c.clearRect(0, 0, 48, 40);
   const ol = PAL.ol;
-  const P = (x: number, y: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, 1, 1); };
-  const R = (x: number, y: number, w: number, h: number, col: string) => { c.fillStyle = col; c.fillRect(x, y, w, h); };
-  const LN = (p: Pt, q: Pt, col: string) => { c.fillStyle = col; line(c, p, q, 0); };
+  const { P, R, LN } = brush(c);
   const cx = 24, gy = 34, pose = b.pose, f = b.f || 0, air = pose === "launch", sq = b.sq || 0;
   const rx = 6 + sq * 1.5, ry = 5.5 - sq * 1.8, bob = pose === "guard" && f % 2 ? 1 : 0, by = Math.round(gy - 1 - ry) + bob;
   const leg = "#a49fbd", dizzy = pose === "hit" || pose === "back" || b.dazed;

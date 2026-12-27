@@ -1,22 +1,16 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import type { Game, Hit, View } from "@/lib/arcade/game";
+import { STOPS } from "@/lib/arcade/stages";
 import { EXP, PROJECTS, type StopId } from "@/lib/en-garde/content";
-
-export const STOP_IDS: StopId[] = ["title", "arena", "about", "experience", "projects", "trophies", "contact"];
+import { useReducedMotion } from "../useReducedMotion";
 
 /** Screens inside a stage: every job and every project gets its own push of the wheel, so scrolling alone shows it all. */
 const PARTS: Partial<Record<StopId, number>> = { experience: EXP.length, projects: PROJECTS.length };
-export const STEPS = STOP_IDS.flatMap((id) => Array.from({ length: PARTS[id] ?? 1 }, (_, part) => ({ id, part })));
+export const STEPS = STOPS.flatMap((id) => Array.from({ length: PARTS[id] ?? 1 }, (_, part) => ({ id, part })));
 export const stepOf = (id: StopId, part = 0) => STEPS.findIndex((s) => s.id === id && s.part === part);
 
-const QUERY = "(prefers-reduced-motion: reduce)";
-const subscribe = (f: () => void) => {
-  const m = window.matchMedia(QUERY);
-  m.addEventListener("change", f);
-  return () => m.removeEventListener("change", f);
-};
 const FIRST: View = { stop: "title", open: false, score: [0, 0], lamp: null, steal: "", shout: "", gen: 0 };
 
 /** The open menu window, and whether it can still move the way of `dy`. */
@@ -29,8 +23,7 @@ if (typeof window !== "undefined") engine().catch(() => {}); // a failure is dea
 
 /** Page scroll picks the step; the game does the rest. */
 export function useGame(forceReducedMotion: boolean) {
-  const osStill = useSyncExternalStore(subscribe, () => window.matchMedia(QUERY).matches, () => false);
-  const still = osStill || forceReducedMotion;
+  const still = useReducedMotion() || forceReducedMotion;
   const track = useRef<HTMLDivElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
   const tipEl = useRef<HTMLDivElement>(null);
@@ -69,7 +62,7 @@ export function useGame(forceReducedMotion: boolean) {
     let open = false;
     const cv = canvas.current!;
     engine()
-      .then((m) => (dead ? null : m.Game.create(cv, { still, gone: () => dead, stop: STOP_IDS.indexOf(STEPS[(base = target = clamp(Math.round(where())))].id), onMove, onView: (v) => { if (dead) return; open = v.open; setView(v); if (!v.open) setTip(""); if (v.open) setSeen((s) => (s.includes(v.stop) ? s : [...s, v.stop])); }, pin: (id) => pins.current[id] ?? null })))
+      .then((m) => (dead ? null : m.Game.create(cv, { still, gone: () => dead, stop: STOPS.indexOf(STEPS[(base = target = clamp(Math.round(where())))].id), onMove, onView: (v) => { if (dead) return; open = v.open; setView(v); if (!v.open) setTip(""); if (v.open) setSeen((s) => (s.includes(v.stop) ? s : [...s, v.stop])); }, pin: (id) => pins.current[id] ?? null })))
       .then((made) => {
         if (!made) return;
         if (dead) return made.dispose();
@@ -88,7 +81,7 @@ export function useGame(forceReducedMotion: boolean) {
       const { id, part } = STEPS[n];
       if (id === "experience") setJob(part);
       if (id === "projects") setProject(part);
-      g?.go(STOP_IDS.indexOf(id));
+      g?.go(STOPS.indexOf(id));
     };
 
     // ---- the hand. Scrolling is the controller: the first bit of a push starts the next step, the
@@ -203,10 +196,10 @@ export function useGame(forceReducedMotion: boolean) {
     const ruler = new ResizeObserver(measure);
     ruler.observe(bar);
     ruler.observe(track0);
-    const spot = (stop: number, part: number) => { const [x, w] = spots[Math.max(0, stop - 1)] ?? [0, 0]; return x + (w * (part + 0.5)) / (PARTS[STOP_IDS[stop]] ?? 1); };
+    const spot = (stop: number, part: number) => { const [x, w] = spots[Math.max(0, stop - 1)] ?? [0, 0]; return x + (w * (part + 0.5)) / (PARTS[STOPS[stop]] ?? 1); };
     let shown = "";
     const onMove = (at: number, dir: number) => {
-      const lo = Math.floor(at), u = at - lo, a = spot(lo, dir ? (PARTS[STOP_IDS[lo]] ?? 1) - 1 : STEPS[target].id === STOP_IDS[lo] ? STEPS[target].part : 0);
+      const lo = Math.floor(at), u = at - lo, a = spot(lo, dir ? (PARTS[STOPS[lo]] ?? 1) - 1 : STEPS[target].id === STOPS[lo] ? STEPS[target].part : 0);
       const x = Math.round(u ? a + (spot(lo + 1, 0) - a) * u : a), now = `${x} ${dir}`;
       if (now === shown) return;
       shown = now;
@@ -281,7 +274,7 @@ export function useGame(forceReducedMotion: boolean) {
       else if ((down || e.key === "ArrowRight") && step < STEPS.length - 1) walk(step + 1);
       else if (down) document.getElementById("manual")?.scrollIntoView({ behavior: "instant" });
       else if ((up || e.key === "ArrowLeft") && step > 0) walk(step - 1);
-      else if (e.key >= "1" && e.key <= "5") goto(STOP_IDS[Number(e.key) + 1]);
+      else if (e.key >= "1" && e.key <= "5") goto(STOPS[Number(e.key) + 1]);
       else if (e.key === "m" || e.key === "M") toggleSound();
       else return;
       e.preventDefault();

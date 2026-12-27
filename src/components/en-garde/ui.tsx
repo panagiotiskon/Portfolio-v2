@@ -88,14 +88,6 @@ export const pixelButton = (variant: Variant, extra?: string) =>
     extra,
   );
 
-export function ExternalLink({ href, className, style, children }: { href: string; className?: string; style?: CSSProperties; children: ReactNode }) {
-  return (
-    <a href={href} target="_blank" rel="noopener" className={className} style={style}>
-      {children}
-    </a>
-  );
-}
-
 /** Tech tag. Lime by default; `accent` tints it to a project's own colour. */
 export function Chip({ accent, children }: { accent?: string; children: ReactNode }) {
   const style = accent ? { color: accent, background: `color-mix(in srgb, ${accent} 18%, transparent)` } : undefined;

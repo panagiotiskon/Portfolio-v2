@@ -2,6 +2,7 @@ import { memo, type CSSProperties } from "react";
 import type { CardFrame } from "@/lib/en-garde/cards";
 import { LINKS, TITLE_ROLE } from "@/lib/en-garde/content";
 import { CARD } from "@/lib/en-garde/rounds";
+import { ExternalLink } from "../../ExternalLink";
 import { CardSlot, PixelIcon, pixelButton, sameCardProps } from "../ui";
 
 type Props = { frame: CardFrame; blinkOn: boolean; still: boolean };
@@ -30,14 +31,14 @@ export const TitleCard = memo(function TitleCard({ frame, blinkOn, still }: Prop
           <span className="text-muted">{TITLE_ROLE[1]}</span>
         </p>
         <nav aria-label="Main menu" className="flex flex-wrap justify-center gap-3.5">
-          <a href={LINKS.github} target="_blank" rel="noopener" className={menu}>
+          <ExternalLink href={LINKS.github} className={menu}>
             <PixelIcon name="term" size={24} />
             GITHUB
-          </a>
-          <a href={LINKS.linkedin} target="_blank" rel="noopener" className={menu}>
+          </ExternalLink>
+          <ExternalLink href={LINKS.linkedin} className={menu}>
             <PixelIcon name="inbox" size={24} />
             LINKEDIN
-          </a>
+          </ExternalLink>
           {LINKS.email && (
             <a href={`mailto:${LINKS.email}`} className={menu}>
               <PixelIcon name="mail" size={24} />

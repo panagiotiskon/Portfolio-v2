@@ -8,11 +8,9 @@ import { mat, Screen, U, type Mat } from "./ps1";
 import { makeBug, makePanos, makeRef, POSES, Rig, type Pose, type PoseName } from "./rig";
 import { BigScreen, type Show } from "./screen";
 import { Sfx } from "./sfx";
+import { SIDE, STOPS } from "./stages";
 import { flare, loadLettering, rnd, toTexture } from "./tex";
 
-export const STOPS: StopId[] = ["title", "arena", "about", "experience", "projects", "trophies", "contact"];
-/** Where the menu window sits on a wide screen. */
-export const SIDE: Partial<Record<StopId, "l" | "r">> = { about: "l", experience: "r", projects: "r", trophies: "r", contact: "l" };
 export type View = {
   stop: StopId;
   /** The camera has arrived: menus may open. */
@@ -47,6 +45,8 @@ type Options = {
 };
 type Trail = { o: THREE.Mesh; pts: number[]; tint: [number, number, number] };
 type Parts = { r: THREE.WebGLRenderer; scene: THREE.Scene; big: BigScreen; bigTex: THREE.CanvasTexture; pan: ReturnType<typeof makePanos>; bug: ReturnType<typeof makeBug>; ref: Rig; cup: THREE.Mesh; hall: Hall };
+/** No shading of its own: every vertex white. */
+const white = (g: THREE.BufferGeometry) => g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
 const M = new THREE.Matrix4(), A = new THREE.Vector3();
 const ease = (u: number) => (u < 0.5 ? 4 * u ** 3 : 1 - (-2 * u + 2) ** 3 / 2);
 
@@ -195,8 +195,7 @@ export class Game {
   // ---------------------------------------------------------------- props that move
   private shadows: { o: THREE.Mesh; r: Rig }[] = [];
   private blob(r: Rig) {
-    const g = new THREE.CircleGeometry(0.46, 8).rotateX(-Math.PI / 2);
-    g.setAttribute("color", new THREE.BufferAttribute(new Float32Array(g.attributes.position.count * 3).fill(1), 3));
+    const g = white(new THREE.CircleGeometry(0.46, 8).rotateX(-Math.PI / 2));
     const m = mat({ color: "#1a1046", lit: 0, fog: 0.6 });
     // a screen-door shadow: every other pixel
     m.fragmentShader = m.fragmentShader.replace("vec4 c = vec4(vL, 1.);", "if (mod(floor(gl_FragCoord.x) + floor(gl_FragCoord.y), 2.) < .5) discard; vec4 c = vec4(vL, 1.);");
@@ -205,14 +204,12 @@ export class Game {
     return o;
   }
   private makeStar() {
-    const o = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), mat({ map: flare(), add: true, lit: 0 }));
-    o.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(12).fill(1), 3));
+    const o = new THREE.Mesh(white(new THREE.PlaneGeometry(1, 1)), mat({ map: flare(), add: true, lit: 0 }));
     (o.material as Mat).depthTest = false;
     o.renderOrder = 5;
     this.scene.add(o);
     for (let i = 0; i < 14; i++) {
-      const s = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.05, 0.05), mat({ color: i % 3 ? "#ffe36b" : "#ffffff", lit: 0, fog: 0 }));
-      s.geometry.setAttribute("color", new THREE.BufferAttribute(new Float32Array(72).fill(1), 3));
+      const s = new THREE.Mesh(white(new THREE.BoxGeometry(0.05, 0.05, 0.05)), mat({ color: i % 3 ? "#ffe36b" : "#ffffff", lit: 0, fog: 0 }));
       s.visible = false;
       this.scene.add(s);
       this.sparks.push({ o: s, vx: 0, vy: 0, vz: 0, life: 0 });
@@ -417,15 +414,15 @@ export class Game {
       case "about": {
         // make room for the Bug when it comes creeping in
         const k = this.creep;
-        return { at: [-1.42 + k * 0.84, (wide ? 1.12 : 1.2) + UP, 0.1], yaw: 0.3 - k * 0.2, pitch: 0.03, w: 1.15 + k * 0.8, h: wide ? 1.32 : 1.14, panel: "l" };
+        return { at: [-1.42 + k * 0.84, (wide ? 1.12 : 1.2) + UP, 0.1], yaw: 0.3 - k * 0.2, pitch: 0.03, w: 1.15 + k * 0.8, h: wide ? 1.32 : 1.14, panel: SIDE.about };
       }
-      case "experience": return { at: [BOARD_X[JOB_BOARDS[this.job]], 1.0, BOARD_Z], yaw: this.job ? -0.16 : 0.16, pitch: 0.07, w: 1.95, h: 1.3, panel: "r" };
-      case "projects": return { at: [0, SCREEN_AT.y + 0.25, SCREEN_AT.z], yaw: -0.05, pitch: -0.1, w: wide ? 4.2 : 2.95, h: 2.75, panel: "r" };
+      case "experience": return { at: [BOARD_X[JOB_BOARDS[this.job]], 1.0, BOARD_Z], yaw: this.job ? -0.16 : 0.16, pitch: 0.07, w: 1.95, h: 1.3, panel: SIDE.experience };
+      case "projects": return { at: [0, SCREEN_AT.y + 0.25, SCREEN_AT.z], yaw: -0.05, pitch: -0.1, w: wide ? 4.2 : 2.95, h: 2.75, panel: SIDE.projects };
       case "trophies": {
         this.hall.trophies[this.row].getWorldPosition(v);
-        return { at: [v.x, v.y + 0.3, v.z], yaw: TABLE.yaw - 0.1, pitch: 0.14, w: 1.15, h: 0.76, panel: "r" };
+        return { at: [v.x, v.y + 0.3, v.z], yaw: TABLE.yaw - 0.1, pitch: 0.14, w: 1.15, h: 0.76, panel: SIDE.trophies };
       }
-      case "contact": return { at: [PODIUM.x, wide ? 1.7 : 1.8, PODIUM.z], yaw: PODIUM.yaw, pitch: 0.02, w: 2.35, h: 2.1, panel: "l" };
+      case "contact": return { at: [PODIUM.x, wide ? 1.7 : 1.8, PODIUM.z], yaw: PODIUM.yaw, pitch: 0.02, w: 2.35, h: 2.1, panel: SIDE.contact };
     }
   }
   /** Stand far enough away that the shot fits in the part of the picture the menu leaves free. */
@@ -749,9 +746,9 @@ export class Game {
     const ended = id === "contact" && !this.act;
     H.hands[1].visible = !ended;
     H.star.rotation.y = still ? 0 : t * (this.jig.screen ? 9 : 1.8);
-    const won = this.view.lamp;
+    const lamp = this.view.lamp;
     H.hands.forEach((h, i) => {
-      const on = won === i || this.jig.screen > 0 || (id === "contact" && i === 0);
+      const on = lamp === i || this.jig.screen > 0 || (id === "contact" && i === 0);
       const y = -1.6 + (on ? 0.9 + (still ? 0 : Math.abs(Math.sin(t * 8)) * 0.35) : 0);
       h.position.y += (y - h.position.y) * Math.min(1, still ? 1 : dt * 10);
       h.rotation.z = still ? 0 : Math.sin(t * (on ? 10 : 1.6) + i * 2) * (on ? 0.28 : 0.08);
@@ -764,14 +761,12 @@ export class Game {
     });
     H.duck.scale.set(1, 1 - Math.sin(this.jig.duck * 12) * this.jig.duck * 0.35, 1);
     H.duck.rotation.y = -Math.PI / 2 + this.jig.duck * 8;
-    const c = this.view.lamp;
-    this.poseTo(this.ref, this.jig.ref ? "refCard" : this.act && this.act.t < 0.4 ? "refGo" : c === 0 ? "refL" : c === 1 ? "refR" : "ref", dt, 14);
+    this.poseTo(this.ref, this.jig.ref ? "refCard" : this.act && this.act.t < 0.4 ? "refGo" : lamp === 0 ? "refL" : lamp === 1 ? "refR" : "ref", dt, 14);
     this.ref.yaw = still ? 0 : Math.sin(t * 0.8) * 0.4;
-    const win = id === "contact" && !this.act;
-    this.pan.rig.weapon!.visible = !win;
-    this.bug.rig.weapon!.visible = !this.disarmed() && !win;
-    this.cup.visible = win;
-    if (win) this.pan.rig.at("fh", this.cup.position).add(this.pan.rig.at("rh", v)).multiplyScalar(0.5);
+    this.pan.rig.weapon!.visible = !ended;
+    this.bug.rig.weapon!.visible = !this.disarmed() && !ended;
+    this.cup.visible = ended;
+    if (ended) this.pan.rig.at("fh", this.cup.position).add(this.pan.rig.at("rh", v)).multiplyScalar(0.5);
     this.cup.rotation.y = PODIUM.yaw;
     const off = (this.act ? this.act.t > (this.act.m.bareP ?? 99) : BARE.includes(id)) ? 1 : 0, m = this.pan.mask;
     this.bare = still ? off : off ? Math.min(1, this.bare + dt / 0.35) : Math.max(0, this.bare - dt / 0.2);
@@ -784,7 +779,7 @@ export class Game {
     for (const r of [this.pan.rig, this.bug.rig, this.ref]) r.apply();
     this.shadows.forEach(({ o, r }) => {
       r.at("hip", v);
-      const floor = r === this.ref ? 0 : win ? (r === this.pan.rig ? 0.83 : 0.56) : PISTE_Y;
+      const floor = r === this.ref ? 0 : ended ? (r === this.pan.rig ? 0.83 : 0.56) : PISTE_Y;
       o.position.set(v.x, floor + 0.02, v.z);
       o.scale.setScalar(Math.max(0.3, (r === this.bug.rig ? 1.15 : 0.9) - (r.root.position.y - floor) * 0.3));
     });

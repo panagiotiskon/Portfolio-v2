@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { GAME } from "../en-garde/content";
 import { LOGOS, type LogoName } from "../en-garde/logos";
+import type { Ctx } from "../en-garde/pixel";
 import { FRAG, mat, U, VERT_LIB, type Mat } from "./ps1";
 import { headWrap, Mesher, voxels } from "./mesh";
 import * as T from "./tex";
@@ -235,7 +236,7 @@ const duckMesh = () =>
 const foam = (c: string, hi: string, lo: string) =>
   new Mesher().box(0, 0.45, 0, 0.8, 0.9, 0.24, lo, c, 1.1).box(-0.22, 1.35, 0, 0.27, 1.0, 0.24, c, hi, 0.85).box(0.22, 0.98, 0, 0.44, 0.26, 0.26, c, hi, 0.9).box(-0.5, 0.62, 0, 0.3, 0.26, 0.22, lo, c).box(0, -0.12, 0, 0.6, 0.26, 0.28, "#f2efe6", "#ffffff");
 
-const AD_ART: Record<string, (c: T.Ctx) => void> = {
+const AD_ART: Record<string, (c: Ctx) => void> = {
   cola: (c) => { T.text(c, "NULL", 5, 5, "#fff", { k: 2, drop: "#7a0c1e" }); T.text(c, "COLA", 5, 22, "#ffc94a", { k: 2, drop: "#7a0c1e" }); c.fillStyle = "#f2efe6"; c.fillRect(88, 6, 26, 28); c.fillStyle = "#c8102e"; c.fillRect(88, 13, 26, 14); T.text(c, "0", 97, 16, "#fff"); },
   kotsovolos: (c) => { T.logo(c, "kotsovolos", 8, 4, 2); T.text(c, "KOTSOVOLOS", 41, 13, "#fff", { tall: true }); },
   logicea: (c) => { T.logo(c, "logicea", 22, 4, 2); T.text(c, "LOGICEA", 50, 13, "#553894", { tall: true }); },
@@ -251,6 +252,10 @@ const ADS: { art: string; bg: string }[] = [
 ];
 
 // ---------------------------------------------------------------- build
+/** One ad board, standing on the floor. Its own material, so it can light up. */
+const adBoard = (bg: string, art: string) =>
+  mesh(new Mesher().quad([-1.52, 0.04, 0], [1.52, 0.04, 0], [1.52, 0.99, 0], [-1.52, 0.99, 0], "#fff", "#fff", [0, 0, 1, 1], [4, 2]), mat({ map: T.board({ bg, draw: AD_ART[art] }), lit: 0.7 }));
+
 export function buildHall(scene: THREE.Scene, screenTex: THREE.Texture) {
   const floor = new Mesher().quad([-21, 0, 15.5], [21, 0, 15.5], [21, 0, -15.5], [-21, 0, -15.5], "#d8d0ff", "#d8d0ff", [0, 0, 21, 15.5], [42, 31]);
   scene.add(mesh(floor, mat({ map: T.floorTex() })));
@@ -311,10 +316,9 @@ export function buildHall(scene: THREE.Scene, screenTex: THREE.Texture) {
     return o;
   });
 
-  // boards along the far side; each has its own material so it can light up
+  // boards along the far side
   const boards = ADS.map((ad, i) => {
-    const m = mat({ map: T.board({ bg: ad.bg, draw: AD_ART[ad.art] }), lit: 0.7 });
-    const o = mesh(new Mesher().quad([-1.52, 0.04, 0], [1.52, 0.04, 0], [1.52, 0.99, 0], [-1.52, 0.99, 0], "#fff", "#fff", [0, 0, 1, 1], [4, 2]), m);
+    const o = adBoard(ad.bg, ad.art);
     o.position.set(BOARD_X[i], 0, BOARD_Z);
     const back = mesh(new Mesher().box(0, 0.5, -0.1, 3.08, 1.02, 0.16, "#1b1530", "#4d4570"));
     back.position.copy(o.position);
@@ -323,12 +327,12 @@ export function buildHall(scene: THREE.Scene, screenTex: THREE.Texture) {
   });
   // two more at the ends of the row: they only fill the wall, so they cannot be pressed
   for (const [x, art, bg] of [[-9.36, "towels", "#28b8b0"], [9.36, "stripes", "#5a2f96"]] as const) {
-    const o = mesh(new Mesher().quad([-1.52, 0.04, 0], [1.52, 0.04, 0], [1.52, 0.99, 0], [-1.52, 0.99, 0], "#fff", "#fff", [0, 0, 1, 1], [4, 2]), mat({ map: T.board({ bg, draw: AD_ART[art] }), lit: 0.7 }));
+    const o = adBoard(bg, art);
     o.position.set(x, 0, BOARD_Z);
     scene.add(o);
   }
   for (const sx of [-1, 1]) {
-    const o = mesh(new Mesher().quad([-1.52, 0.04, 0], [1.52, 0.04, 0], [1.52, 0.99, 0], [-1.52, 0.99, 0], "#fff", "#fff", [0, 0, 1, 1], [4, 2]), mat({ map: T.board({ bg: sx < 0 ? "#2c55dc" : "#e0243c", draw: AD_ART[sx < 0 ? "duck" : "cola"] }), lit: 0.7 }));
+    const o = adBoard(sx < 0 ? "#2c55dc" : "#e0243c", sx < 0 ? "duck" : "cola");
     o.position.set(sx * 11.9, 0, 3.4);
     o.rotation.y = -sx * Math.PI / 2;
     scene.add(o);
@@ -404,7 +408,7 @@ export function buildHall(scene: THREE.Scene, screenTex: THREE.Texture) {
   scene.add(podium);
 
   const signs = SIGNS.map((s) => {
-    const w = Math.max(32, s.t.length * 8 + 8) / 16 * 0.36;
+    const w = T.placardW(s.t) / 16 * 0.36;
     const o = mesh(new Mesher().quad([-w / 2, 0, 0.03], [w / 2, 0, 0.03], [w / 2, 0.36, 0.03], [-w / 2, 0.36, 0.03], "#fff"), mat({ map: T.placard(s.t, s.side < 0 ? "#f2efe6" : "#ffc94a", s.side < 0 ? "#14522e" : "#7a0c1e"), lit: 0.8 }));
     o.add(mesh(new Mesher().box(0, -0.2, 0, 0.045, 0.6, 0.03, "#8a5a24", "#c08a3c")));
     o.position.set(s.x, 0.95 + s.row * RISE + 1.12, STANDS[0].z - s.row * RUN - 0.23);

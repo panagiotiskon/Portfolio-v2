@@ -1,33 +1,19 @@
-import { memo, useEffect, useState } from "react";
+import { memo } from "react";
 import type { CardFrame } from "@/lib/en-garde/cards";
 import { LINKS, VICTORY_PITCH } from "@/lib/en-garde/content";
 import { CARD } from "@/lib/en-garde/rounds";
+import { ExternalLink } from "../../ExternalLink";
+import { useCopyEmail } from "../../useCopyEmail";
 import { CardSlot, Panel, PixelIcon, pixelButton, sameCardProps } from "../ui";
 
 type Props = { frame: CardFrame; /** Final score, e.g. "5–4". */ score: string };
-
-type CopyState = "idle" | "copied" | "failed";
 
 /**
  * The winning touch: contact comes with the victory. Direct links only, nothing to fill in,
  * so a recruiter is one click from an email.
  */
 export const VictoryCard = memo(function VictoryCard({ frame, score }: Props) {
-  const [copy, setCopy] = useState<CopyState>("idle");
-  useEffect(() => {
-    if (copy === "idle") return;
-    const id = setTimeout(() => setCopy("idle"), 2000);
-    return () => clearTimeout(id);
-  }, [copy]);
-
-  const onCopy = () => {
-    if (!navigator.clipboard) return setCopy("failed");
-    navigator.clipboard.writeText(LINKS.email).then(
-      () => setCopy("copied"),
-      () => setCopy("failed"),
-    );
-  };
-
+  const [copy, onCopy] = useCopyEmail(2000);
   const link = pixelButton("secondary", "gap-2 px-3 py-2.5 text-ps-9");
   return (
     <CardSlot card={CARD.contact} frame={frame}>
@@ -54,14 +40,14 @@ export const VictoryCard = memo(function VictoryCard({ frame, score }: Props) {
         )}
 
         <nav aria-label="Elsewhere" className="mt-1.5 flex flex-wrap gap-3">
-          <a href={LINKS.linkedin} target="_blank" rel="noopener" className={link}>
+          <ExternalLink href={LINKS.linkedin} className={link}>
             <PixelIcon name="inbox" size={20} />
             LINKEDIN ↗
-          </a>
-          <a href={LINKS.github} target="_blank" rel="noopener" className={link}>
+          </ExternalLink>
+          <ExternalLink href={LINKS.github} className={link}>
             <PixelIcon name="term" size={20} />
             GITHUB ↗
-          </a>
+          </ExternalLink>
           {LINKS.resume && (
             <a href={LINKS.resume} download className={link}>
               <PixelIcon name="scroll" size={20} />

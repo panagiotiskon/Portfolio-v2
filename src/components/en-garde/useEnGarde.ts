@@ -6,6 +6,7 @@ import { isCardOpen } from "@/lib/en-garde/cards";
 import { boutY, computeLayout, pageY, type Layout, type Overflow, type Pace, type ViewportInfo } from "@/lib/en-garde/layout";
 import { computeModel, type Model } from "@/lib/en-garde/model";
 import { drawScene } from "@/lib/en-garde/scene";
+import { useReducedMotion } from "../useReducedMotion";
 
 export type EnGardeOptions = {
   /** Scroll distance per beat. */
@@ -38,18 +39,6 @@ function useTick(ms: number) {
     };
   }, [ms]);
   return tick;
-}
-
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return reduced;
 }
 
 function useKeyboardViewport(): KeyboardViewport {
@@ -167,7 +156,7 @@ export function useEnGarde({ pace = "Normal", forceReducedMotion = false }: EnGa
     moving: false,
   }));
   const tick = useTick(TICK_MS);
-  const reduced = usePrefersReducedMotion() || forceReducedMotion;
+  const reduced = useReducedMotion() || forceReducedMotion;
   const keyboard = useKeyboardViewport();
   /** Latest layout, bout y and keyboard for event handlers. */
   const latest = useRef<{ layout: Layout | null; y: number; keyboard: KeyboardViewport }>({ layout: null, y: 0, keyboard });

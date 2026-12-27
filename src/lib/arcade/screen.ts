@@ -1,7 +1,7 @@
 // What the big screen shows: 160×96 pixels, redrawn about ten times a second.
 import { PROJECTS, type ProjectArt } from "../en-garde/content";
-import { bayer } from "../en-garde/pixel";
-import { canvas, logo, rnd, text, type Ctx } from "./tex";
+import { bayer, type Ctx } from "../en-garde/pixel";
+import { canvas, logo, rnd, text } from "./tex";
 
 export const SCREEN_W = 160, SCREEN_H = 96;
 export type Show = { kind: "versus" } | { kind: "touch"; side: 0 | 1; at: number } | { kind: "ko"; at: number } | { kind: "project"; i: number; at: number };
