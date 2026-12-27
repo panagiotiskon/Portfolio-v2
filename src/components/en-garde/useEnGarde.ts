@@ -6,6 +6,7 @@ import { isCardOpen } from "@/lib/en-garde/cards";
 import { boutY, computeLayout, pageY, type Layout, type Overflow, type Pace, type ViewportInfo } from "@/lib/en-garde/layout";
 import { computeModel, type Model } from "@/lib/en-garde/model";
 import { drawScene } from "@/lib/en-garde/scene";
+import { useReducedMotion } from "../useReducedMotion";
 
 export type EnGardeOptions = {
   /** Scroll distance per beat. */
@@ -38,18 +39,6 @@ function useTick(ms: number) {
     };
   }, [ms]);
   return tick;
-}
-
-function usePrefersReducedMotion() {
-  const [reduced, setReduced] = useState(false);
-  useEffect(() => {
-    const mq = window.matchMedia("(prefers-reduced-motion: reduce)");
-    const update = () => setReduced(mq.matches);
-    update();
-    mq.addEventListener("change", update);
-    return () => mq.removeEventListener("change", update);
-  }, []);
-  return reduced;
 }
 
 function useKeyboardViewport(): KeyboardViewport {
@@ -167,7 +156,7 @@ export function useEnGarde({ pace = "Normal", forceReducedMotion = false }: EnGa
     moving: false,
   }));
   const tick = useTick(TICK_MS);
-  const reduced = usePrefersReducedMotion() || forceReducedMotion;
+  const reduced = useReducedMotion() || forceReducedMotion;
   const keyboard = useKeyboardViewport();
   /** Latest layout, bout y and keyboard for event handlers. */
   const latest = useRef<{ layout: Layout | null; y: number; keyboard: KeyboardViewport }>({ layout: null, y: 0, keyboard });
@@ -247,9 +236,7 @@ export function useEnGarde({ pace = "Normal", forceReducedMotion = false }: EnGa
     scrollToPage(pageY(layout, a.by) + (h ? Math.min(a.read, h.len) : 0));
   }, [layout]);
 
-  // ---- scroll tracking (rAF-throttled); frozen while a form field has focus so the
-  // mobile keyboard scrolling the page doesn't advance the bout.
-  const freezeY = useRef(false);
+  // ---- scroll tracking (rAF-throttled)
   useEffect(() => {
     let raf = 0;
     let idle: ReturnType<typeof setTimeout> | undefined;
@@ -257,7 +244,6 @@ export function useEnGarde({ pace = "Normal", forceReducedMotion = false }: EnGa
       if (raf) return;
       raf = requestAnimationFrame(() => {
         raf = 0;
-        if (freezeY.current) return;
         const y = readY();
         // commit inside this frame so the scene tracks the scroll without a frame of lag
         flushSync(() => setScroll((s) => ({ y, dir: y < s.y ? -1 : y > s.y ? 1 : s.dir, moving: y !== s.y || s.moving })));
@@ -265,18 +251,11 @@ export function useEnGarde({ pace = "Normal", forceReducedMotion = false }: EnGa
         idle = setTimeout(() => setScroll((s) => ({ ...s, moving: false })), MOVE_IDLE_MS);
       });
     };
-    const isField = (e: FocusEvent) => e.target instanceof Element && e.target.matches("input,textarea");
-    const onFocusIn = (e: FocusEvent) => { if (isField(e)) freezeY.current = true; };
-    const onFocusOut = (e: FocusEvent) => { if (isField(e)) freezeY.current = false; };
 
     const target = scroller ?? window;
     target.addEventListener("scroll", onScroll, { passive: true });
-    document.addEventListener("focusin", onFocusIn);
-    document.addEventListener("focusout", onFocusOut);
     return () => {
       target.removeEventListener("scroll", onScroll);
-      document.removeEventListener("focusin", onFocusIn);
-      document.removeEventListener("focusout", onFocusOut);
       cancelAnimationFrame(raf);
       clearTimeout(idle);
     };
@@ -324,5 +303,5 @@ export function useEnGarde({ pace = "Normal", forceReducedMotion = false }: EnGa
     };
   }, [layout]);
 
-  return { rootRef, hudRef, sceneRef, scrollerRef, inner, layout, model, scroll, by, tick, reduced, keyboard };
+  return { rootRef, hudRef, sceneRef, scrollerRef, inner, layout, model, scroll, by, tick, keyboard };
 }

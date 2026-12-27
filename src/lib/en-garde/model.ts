@@ -16,7 +16,6 @@ export type Model = {
   si: number;
   s: Seg;
   q: number;
-  T: boolean;
   fx: number;
   camX: number;
   pose: Pose;
@@ -167,7 +166,7 @@ export function computeModel(L: Layout, { y, dir, moving, tick, reduced: red }: 
 
   const fxOn = T && !red;
   return {
-    si, s, q, T, fx, camX, pose, ox, round, me, bug, red, flashRed, bugS, podK, green, redL,
+    si, s, q, fx, camX, pose, ox, round, me, bug, red, flashRed, bugS, podK, green, redL,
     scoreOn: si > 1 || (si === 1 && q >= 0.6),
     belle: (s.kind === "trans" && tt && s.belle && q >= tt.closeE) || (isFinal && q < HIT),
     win: isFinal && q >= HIT,

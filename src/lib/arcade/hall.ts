@@ -2,6 +2,7 @@
 import * as THREE from "three";
 import { GAME } from "../en-garde/content";
 import { LOGOS, type LogoName } from "../en-garde/logos";
+import type { Ctx } from "../en-garde/pixel";
 import { FRAG, mat, U, VERT_LIB, type Mat } from "./ps1";
 import { headWrap, Mesher, voxels } from "./mesh";
 import * as T from "./tex";
@@ -10,6 +11,8 @@ import { SCREEN_H, SCREEN_W } from "./screen";
 const mesh = (m: Mesher, k: Mat = mat()) => new THREE.Mesh(m.build(), k);
 /** A raised piste, as in a final. Everything that happens on it is measured from here. */
 export const PISTE_Y = 0.3;
+/** Shots, sparks and pins are written for a piste 0.14 high: this carries them up with the real one. */
+export const PISTE_LIFT = PISTE_Y - 0.14;
 export const TABLE = { x: -7.5, z: -1.1, yaw: 0.7 };
 export const PODIUM = { x: 7.5, z: -1.1, yaw: -0.7 };
 export const BOARD_X = [-6.24, -3.12, 0, 3.12, 6.24];
@@ -225,7 +228,7 @@ export const TROPHIES: (() => Mesher)[] = [
 const MASK = 2;
 const maskShell = () =>
   new Mesher().lathe([[0.1, 0.17, "#aeb8d2"], [0.15, 0.22, "#fff"], [0.178, 0.32, "#fff"], [0.172, 0.42, "#fff"], [0.115, 0.505, "#fff"], [0, 0.53, "#fff"]], 8, { sx: 1.14, wrap: headWrap }).place(turn(0, -Math.PI / 2, 0, [0, 0, 0]));
-export const duckMesh = () =>
+const duckMesh = () =>
   new Mesher()
     .lathe([[0.1, 0, "#e09a20"], [0.24, 0.08, "#ffc94a"], [0.25, 0.2, "#ffd84a"], [0.12, 0.32, "#ffe98a"], [0, 0.33, "#ffe98a"]], 8, { sx: 1.25 })
     .lathe([[0.08, 0.28, "#ffc94a"], [0.17, 0.38, "#ffd84a"], [0.16, 0.5, "#ffe98a"], [0, 0.58, "#fff3b0"]], 8, { at: [0.12, 0, 0] })
@@ -235,7 +238,7 @@ export const duckMesh = () =>
 const foam = (c: string, hi: string, lo: string) =>
   new Mesher().box(0, 0.45, 0, 0.8, 0.9, 0.24, lo, c, 1.1).box(-0.22, 1.35, 0, 0.27, 1.0, 0.24, c, hi, 0.85).box(0.22, 0.98, 0, 0.44, 0.26, 0.26, c, hi, 0.9).box(-0.5, 0.62, 0, 0.3, 0.26, 0.22, lo, c).box(0, -0.12, 0, 0.6, 0.26, 0.28, "#f2efe6", "#ffffff");
 
-const AD_ART: Record<string, (c: T.Ctx) => void> = {
+const AD_ART: Record<string, (c: Ctx) => void> = {
   cola: (c) => { T.text(c, "NULL", 5, 5, "#fff", { k: 2, drop: "#7a0c1e" }); T.text(c, "COLA", 5, 22, "#ffc94a", { k: 2, drop: "#7a0c1e" }); c.fillStyle = "#f2efe6"; c.fillRect(88, 6, 26, 28); c.fillStyle = "#c8102e"; c.fillRect(88, 13, 26, 14); T.text(c, "0", 97, 16, "#fff"); },
   kotsovolos: (c) => { T.logo(c, "kotsovolos", 8, 4, 2); T.text(c, "KOTSOVOLOS", 41, 13, "#fff", { tall: true }); },
   logicea: (c) => { T.logo(c, "logicea", 22, 4, 2); T.text(c, "LOGICEA", 50, 13, "#553894", { tall: true }); },
@@ -246,11 +249,14 @@ const AD_ART: Record<string, (c: T.Ctx) => void> = {
   talk: (c) => { T.text(c, "TALK TO", 6, 6, "#ffc94a"); T.text(c, "DUCK", 6, 18, "#fff", { k: 2, drop: "#1b1530" }); },
   duck: (c) => { AD_ART.talk(c); c.fillStyle = "#ffd84a"; c.fillRect(86, 18, 28, 14); c.fillRect(100, 6, 16, 14); c.fillStyle = "#ff8a3c"; c.fillRect(116, 12, 7, 4); c.fillStyle = "#1b1530"; c.fillRect(109, 10, 3, 3); },
 };
-export const ADS: { art: string; bg: string }[] = [
+const ADS: { art: string; bg: string }[] = [
   { art: "cola", bg: "#e0243c" }, { art: "kotsovolos", bg: "#b0122c" }, { art: "logicea", bg: "#f2efe6" }, { art: "towels", bg: "#28b8b0" }, { art: "talk", bg: "#2c55dc" },
 ];
 
 // ---------------------------------------------------------------- build
+const adBoard = (bg: string, art: string) =>
+  mesh(new Mesher().quad([-1.52, 0.04, 0], [1.52, 0.04, 0], [1.52, 0.99, 0], [-1.52, 0.99, 0], "#fff", "#fff", [0, 0, 1, 1], [4, 2]), mat({ map: T.board({ bg, draw: AD_ART[art] }), lit: 0.7 }));
+
 export function buildHall(scene: THREE.Scene, screenTex: THREE.Texture) {
   const floor = new Mesher().quad([-21, 0, 15.5], [21, 0, 15.5], [21, 0, -15.5], [-21, 0, -15.5], "#d8d0ff", "#d8d0ff", [0, 0, 21, 15.5], [42, 31]);
   scene.add(mesh(floor, mat({ map: T.floorTex() })));
@@ -311,10 +317,9 @@ export function buildHall(scene: THREE.Scene, screenTex: THREE.Texture) {
     return o;
   });
 
-  // boards along the far side; each has its own material so it can light up
+  // boards along the far side
   const boards = ADS.map((ad, i) => {
-    const m = mat({ map: T.board({ bg: ad.bg, draw: AD_ART[ad.art] }), lit: 0.7 });
-    const o = mesh(new Mesher().quad([-1.52, 0.04, 0], [1.52, 0.04, 0], [1.52, 0.99, 0], [-1.52, 0.99, 0], "#fff", "#fff", [0, 0, 1, 1], [4, 2]), m);
+    const o = adBoard(ad.bg, ad.art);
     o.position.set(BOARD_X[i], 0, BOARD_Z);
     const back = mesh(new Mesher().box(0, 0.5, -0.1, 3.08, 1.02, 0.16, "#1b1530", "#4d4570"));
     back.position.copy(o.position);
@@ -323,12 +328,12 @@ export function buildHall(scene: THREE.Scene, screenTex: THREE.Texture) {
   });
   // two more at the ends of the row: they only fill the wall, so they cannot be pressed
   for (const [x, art, bg] of [[-9.36, "towels", "#28b8b0"], [9.36, "stripes", "#5a2f96"]] as const) {
-    const o = mesh(new Mesher().quad([-1.52, 0.04, 0], [1.52, 0.04, 0], [1.52, 0.99, 0], [-1.52, 0.99, 0], "#fff", "#fff", [0, 0, 1, 1], [4, 2]), mat({ map: T.board({ bg, draw: AD_ART[art] }), lit: 0.7 }));
+    const o = adBoard(bg, art);
     o.position.set(x, 0, BOARD_Z);
     scene.add(o);
   }
   for (const sx of [-1, 1]) {
-    const o = mesh(new Mesher().quad([-1.52, 0.04, 0], [1.52, 0.04, 0], [1.52, 0.99, 0], [-1.52, 0.99, 0], "#fff", "#fff", [0, 0, 1, 1], [4, 2]), mat({ map: T.board({ bg: sx < 0 ? "#2c55dc" : "#e0243c", draw: AD_ART[sx < 0 ? "duck" : "cola"] }), lit: 0.7 }));
+    const o = adBoard(sx < 0 ? "#2c55dc" : "#e0243c", sx < 0 ? "duck" : "cola");
     o.position.set(sx * 11.9, 0, 3.4);
     o.rotation.y = -sx * Math.PI / 2;
     scene.add(o);
@@ -404,19 +409,19 @@ export function buildHall(scene: THREE.Scene, screenTex: THREE.Texture) {
   scene.add(podium);
 
   const signs = SIGNS.map((s) => {
-    const w = Math.max(32, s.t.length * 8 + 8) / 16 * 0.36;
+    const w = T.placardW(s.t) / 16 * 0.36;
     const o = mesh(new Mesher().quad([-w / 2, 0, 0.03], [w / 2, 0, 0.03], [w / 2, 0.36, 0.03], [-w / 2, 0.36, 0.03], "#fff"), mat({ map: T.placard(s.t, s.side < 0 ? "#f2efe6" : "#ffc94a", s.side < 0 ? "#14522e" : "#7a0c1e"), lit: 0.8 }));
     o.add(mesh(new Mesher().box(0, -0.2, 0, 0.045, 0.6, 0.03, "#8a5a24", "#c08a3c")));
     o.position.set(s.x, 0.95 + s.row * RISE + 1.12, STANDS[0].z - s.row * RUN - 0.23);
     scene.add(o);
-    return { o, y: o.position.y, x: s.x };
+    return { o, y: o.position.y };
   });
 
   const c = crowd();
   scene.add(c.o);
   const conf = confetti(new THREE.Vector3(PODIUM.x, 0, PODIUM.z), PODIUM.yaw), rain = confetti(new THREE.Vector3(1.6, 0.6, 0), 0);
   scene.add(conf.o, rain.o);
-  return { crowd: c, confetti: conf, rain, boards, big, screen, sign, caseMat, bulbs, star, hands, table, trophies, podium, duck, signs, near, beams };
+  return { crowd: c, confetti: conf, rain, boards, big, screen, sign, bulbs, star, hands, table, trophies, podium, duck, signs, near, beams };
 }
 export type Hall = ReturnType<typeof buildHall>;
 

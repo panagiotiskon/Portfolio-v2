@@ -11,7 +11,6 @@ export const CARD = {
   projects: 4,
   trophies: 5,
   contact: 6,
-  count: 7,
 } as const;
 
 /** [round number, card ids revealed by a lunge in that round]. Round 1 is the title screen. */

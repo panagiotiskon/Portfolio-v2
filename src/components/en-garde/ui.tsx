@@ -88,14 +88,6 @@ export const pixelButton = (variant: Variant, extra?: string) =>
     extra,
   );
 
-export function ExternalLink({ href, className, style, children }: { href: string; className?: string; style?: CSSProperties; children: ReactNode }) {
-  return (
-    <a href={href} target="_blank" rel="noopener" className={className} style={style}>
-      {children}
-    </a>
-  );
-}
-
 /** Tech tag. Lime by default; `accent` tints it to a project's own colour. */
 export function Chip({ accent, children }: { accent?: string; children: ReactNode }) {
   const style = accent ? { color: accent, background: `color-mix(in srgb, ${accent} 18%, transparent)` } : undefined;
@@ -150,19 +142,17 @@ export function CardSlot({ card, frame, children }: { card: number; frame: CardF
  * The bordered pixel box every card is drawn in. Height is capped to the free arena area.
  * Content that doesn't fit is scrolled by the page scroll (CardScroll), not by the user directly:
  * one scroller, so a swipe always means the same thing. With the mobile keyboard open it falls
- * back to native scrolling so a form field can still be reached.
+ * back to native scrolling.
  */
 export function Panel({
   accent,
   extraShadow,
-  drop = true,
   className,
   children,
 }: {
   accent?: string;
   /** Replaces the default drop shadow (e.g. a glow). */
   extraShadow?: string;
-  drop?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -184,7 +174,7 @@ export function Panel({
         className={cx(
           "box-border max-h-(--area-h) w-full pixel-border-4",
           read == null ? "scrollbar-pixel overflow-y-auto" : "overflow-y-hidden",
-          drop && !extraShadow && "pixel-drop",
+          !extraShadow && "pixel-drop",
         )}
         style={style}
       >

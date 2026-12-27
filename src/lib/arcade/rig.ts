@@ -35,7 +35,6 @@ export const POSES = {
   lock: lift({ hip: [17, 29], neck: [21, 18], head: [23.5, 13], fe: [26, 24], fh: [31, 20], tip: [40.5, 3], re: [13, 22], rh: [9, 16], fk: [26, 34], ff: [29, 44], bk: [12, 37], bf: [6, 44] }, { fh: 0.16, tip: 0.1, fe: 0.26 }),
   lockPush: lift({ hip: [18, 29], neck: [23, 19], head: [25.5, 14], fe: [27, 25], fh: [32, 20.5], tip: [41.5, 3.5], re: [14, 23], rh: [10, 18], fk: [27, 34], ff: [29, 44], bk: [13, 37], bf: [6, 44] }, { fh: 0.16, tip: 0.1, fe: 0.26 }),
   windup: lift({ ...EG, neck: [19, 19], head: [20, 14], fe: [21, 13], fh: [16, 6], tip: [0, -4] }),
-  chop: lift({ ...LX, fe: [36, 22], fh: [42, 21], tip: [60, 22] }),
   parry: lift({ ...EG, hip: [20, 31], neck: [20, 21], head: [20, 17], fe: [27, 16], fh: [31, 9], tip: [14, 3] }, { tip: 0.3 }),
   // the second touch. Quinte: the blade lies across, over his head, hand on his weapon side
   quinte: lift({ ...EG, hip: [20, 31], neck: [20.5, 21], head: [21, 17], fe: [26, 18], fh: [27, 12], tip: [36, 7] }, { fe: 0.36, fh: 0.34, tip: -0.5 }),
@@ -124,7 +123,6 @@ export class Rig {
   readonly now: Pose = POSES.guard.slice();
   readonly weapon?: THREE.Group;
   yaw = 0;
-  nod = 0;
   squash = 1;
   readonly hilt = new THREE.Vector3();
   readonly tip = new THREE.Vector3();
@@ -198,7 +196,7 @@ export class Rig {
     if (L.pelvis) g("pelvis").position.copy(hip);
     const head = g("head");
     this.j("head", head.position).addScaledVector(up, L.headY * this.squash);
-    head.rotation.set(0, this.yaw, Math.atan2(up.y, up.x) - Math.PI / 2 + 0.12 + this.nod, "YXZ");
+    head.rotation.set(0, this.yaw, Math.atan2(up.y, up.x) - Math.PI / 2 + 0.12, "YXZ");
     // the closed hand belongs to the sabre; without one it opens
     g("fhand").visible = !this.weapon?.visible;
     if (this.weapon) {
@@ -354,4 +352,3 @@ export function makeRef() {
     sho: 0.22, hipW: 0.1, headY: 0.09, neck: "#c17f58", stretch: true,
   });
 }
-export type P3 = V3;

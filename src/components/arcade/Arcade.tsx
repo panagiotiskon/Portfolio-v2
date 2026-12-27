@@ -1,14 +1,17 @@
 "use client";
 
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { SIDE, STOPS } from "@/lib/arcade/stages";
 import { EXP, GAME, keepDot, LINKS, PROFILE, PROJECTS, STACK, STATS, TIMELINE, VICTORY_PITCH, type StopId } from "@/lib/en-garde/content";
 import { SITE } from "@/lib/site";
 import { LogoTile } from "../en-garde/ui";
+import { ExternalLink } from "../ExternalLink";
 import { CopyEmail } from "./CopyEmail";
-import { STEPS, stepOf, STOP_IDS, useGame } from "./useGame";
+import { STEPS, stepOf } from "./steps";
+import { useGame } from "./useGame";
 import "./arcade.css";
 
-const STAGES = STOP_IDS.slice(2);
+const STAGES = STOPS.slice(2);
 const short = (company: string) => company.split(" · ")[0];
 
 function Arrow() {
@@ -19,9 +22,9 @@ function Arrow() {
   );
 }
 
-type WinProps = { id: StopId; part?: number; view: { stop: StopId; open: boolean }; side: "l" | "r"; title: ReactNode; children: ReactNode };
+type WinProps = { id: keyof typeof SIDE; part?: number; view: { stop: StopId; open: boolean }; title: ReactNode; children: ReactNode };
 /** A menu window. Inert until the camera has arrived. */
-function Win({ id, part = 0, view, side, title, children }: WinProps) {
+function Win({ id, part = 0, view, title, children }: WinProps) {
   const on = view.stop === id && view.open;
   const box = useRef<HTMLElement>(null);
   const [more, setMore] = useState(false);
@@ -35,7 +38,7 @@ function Win({ id, part = 0, view, side, title, children }: WinProps) {
     return () => size.disconnect();
   }, [on, part]);
   return (
-    <section ref={box} className={`win win-${side}`} data-on={on ? 1 : 0} data-more={more ? 1 : 0} onScroll={look} inert={!on} aria-labelledby={`w-${id}`} tabIndex={-1}>
+    <section ref={box} className={`win win-${SIDE[id]}`} data-on={on ? 1 : 0} data-more={more ? 1 : 0} onScroll={look} inert={!on} aria-labelledby={`w-${id}`} tabIndex={-1}>
       <div id={`w-${id}`}>{title}</div>
       {children}
       <span className="more" aria-hidden="true"><Arrow /></span>
@@ -84,7 +87,7 @@ function Continue({ run }: { run: boolean }) {
   return (
     <div className="count">
       <h2>{GAME.contact.title}</h2>
-      <b aria-hidden="true">{Math.max(n, 0)}</b>
+      <b aria-hidden="true" data-on={n < 0 ? 0 : 1}>{Math.max(n, 0)}</b>
       <p data-on={n ? 1 : 0}>{VICTORY_PITCH}</p>
       <p data-on={n ? 0 : 1}>{GAME.contact.zero}</p>
     </div>
@@ -108,7 +111,7 @@ export default function Arcade({ children, forceReducedMotion = false }: { child
     <main className="arcade" data-status={status}>
       <a className="skip-link" href="#manual">{GAME.toManual}</a>
       <div className="track" ref={track} data-stop={view.stop} style={{ height: `${STEPS.length * 100}svh` }}>
-        {STOP_IDS.map((id) => <span key={id} id={id === "title" ? undefined : id} className="stop" style={{ top: `${(stepOf(id) * 100) / STEPS.length}%` }} />)}
+        {STOPS.map((id) => <span key={id} id={id === "title" ? undefined : id} className="stop" style={{ top: `${(stepOf(id) * 100) / STEPS.length}%` }} />)}
         <div className="stage">
           <canvas
             ref={canvas} {...pointer} data-hot={tip ? 1 : 0} role="img"
@@ -151,7 +154,7 @@ export default function Arcade({ children, forceReducedMotion = false }: { child
               ))}
             </div>
 
-            <Win id="about" view={view} side="l" title={<h2>{GAME.about.select}</h2>}>
+            <Win id="about" view={view} title={<h2>{GAME.about.select}</h2>}>
               <dl className="card">{PROFILE.map(([k, v]) => <div key={k}><dt>{k.toLowerCase()}</dt><dd>{v}</dd></div>)}</dl>
               <dl className="stats">
                 {STATS.map(([k, n]) => (
@@ -162,22 +165,22 @@ export default function Arcade({ children, forceReducedMotion = false }: { child
               <dl className="stack">{STACK.map(([group, items]) => <div key={group}><dt>{group}</dt><dd><ul className="chips">{items.map((s) => <li key={s}>{s}</li>)}</ul></dd></div>)}</dl>
             </Win>
 
-            <Win id="experience" view={view} part={jobAt} side="r" title={<Tabs label="Jobs" items={EXP.map((e) => short(e.company))} at={jobAt} set={(i) => goto("experience", i)} />}>
+            <Win id="experience" view={view} part={jobAt} title={<Tabs label="Jobs" items={EXP.map((e) => short(e.company))} at={jobAt} set={(i) => goto("experience", i)} />}>
               <div className="head"><div><h2>{keepDot(job.company)}</h2><p className="sub">{keepDot(job.role)}</p><p className="when">{job.dates}</p></div>{job.logo && <LogoTile name={job.logo} />}</div>
               <ul className="bullets">{job.bullets.map((b) => <li key={b}>{b}</li>)}</ul>
             </Win>
 
-            <Win id="projects" view={view} part={projectAt} side="r" title={<Tabs label="Projects" items={PROJECTS.map((p) => p.title)} at={projectAt} set={(i) => goto("projects", i)} />}>
+            <Win id="projects" view={view} part={projectAt} title={<Tabs label="Projects" items={PROJECTS.map((p) => p.title)} at={projectAt} set={(i) => goto("projects", i)} />}>
               <div className="head"><div><h2>{pr.title}</h2><p className="sub">{pr.tagline}</p></div>{pr.logo && <LogoTile name={pr.logo} />}</div>
               <p className="desc">{pr.desc}</p>
               <ul className="chips">{pr.chips.map((c) => <li key={c}>{c}</li>)}</ul>
               <div className="row">
-                {pr.live && <a className="btn go" href={pr.live} target="_blank" rel="noopener"><Arrow />Play it live<span className="sr-only">: {pr.title}</span></a>}
-                {pr.src && <a className="btn" href={pr.src} target="_blank" rel="noopener">Source<span className="sr-only"> code of {pr.title}</span></a>}
+                {pr.live && <ExternalLink className="btn go" href={pr.live}><Arrow />Play it live<span className="sr-only">: {pr.title}</span></ExternalLink>}
+                {pr.src && <ExternalLink className="btn" href={pr.src}>Source<span className="sr-only"> code of {pr.title}</span></ExternalLink>}
               </div>
             </Win>
 
-            <Win id="trophies" view={view} side="r" title={<h2>{GAME.trophies.title}</h2>}>
+            <Win id="trophies" view={view} title={<h2>{GAME.trophies.title}</h2>}>
               <ol className="rows">
                 {TIMELINE.map((m, i) => (
                   <li key={m.title}>
@@ -190,12 +193,12 @@ export default function Arcade({ children, forceReducedMotion = false }: { child
               </ol>
             </Win>
 
-            <Win id="contact" view={view} side="l" title={<Continue key={view.stop} run={view.stop === "contact" && view.open && !still} />}>
+            <Win id="contact" view={view} title={<Continue key={view.stop} run={view.stop === "contact" && view.open && !still} />}>
               <p className="mail">{LINKS.email}</p>
               <div className="row pair">
                 <a className="btn go" href={`mailto:${LINKS.email}`}><Arrow />Email me</a><CopyEmail />
-                <a className="btn" href={LINKS.linkedin} target="_blank" rel="noopener">LinkedIn</a>
-                <a className="btn" href={LINKS.github} target="_blank" rel="noopener">GitHub</a>
+                <ExternalLink className="btn" href={LINKS.linkedin}>LinkedIn</ExternalLink>
+                <ExternalLink className="btn" href={LINKS.github}>GitHub</ExternalLink>
                 {LINKS.resume && <a className="btn" href={LINKS.resume} download>Resume</a>}
               </div>
             </Win>

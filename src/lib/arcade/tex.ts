@@ -1,9 +1,8 @@
 // Every texture is painted here, pixel by pixel, at the size the old machine could afford.
 import * as THREE from "three";
 import { LOGOS, type LogoName } from "../en-garde/logos";
-import { bayer, hash } from "../en-garde/pixel";
+import { bayer, hash, type Ctx } from "../en-garde/pixel";
 
-export type Ctx = CanvasRenderingContext2D;
 export const rnd = (n: number) => hash(n) / 4294967296;
 
 export function canvas(w: number, h: number): [HTMLCanvasElement, Ctx] {
@@ -266,8 +265,9 @@ export const board = (ad: Ad) =>
     px(c, "#ffffff", [0, 0, 128, 1]);
     px(c, "#1b1530", [0, 39, 128, 1]);
   });
+export const placardW = (s: string) => Math.max(32, s.length * 8 + 8);
 export const placard = (s: string, bg: string, ink: string) => {
-  const w = Math.max(32, s.length * 8 + 8);
+  const w = placardW(s);
   return paint(w, 16, (c) => { px(c, bg, [0, 0, w, 16]); text(c, s, w / 2 + 0.5, 4, ink, { mid: true }); });
 };
 export const flare = () =>

@@ -2,6 +2,7 @@ import { memo, type CSSProperties } from "react";
 import type { CardFrame, Reveal } from "@/lib/en-garde/cards";
 import { PROJECTS, type Project, type ProjectArt } from "@/lib/en-garde/content";
 import { CARD } from "@/lib/en-garde/rounds";
+import { ExternalLink } from "../../ExternalLink";
 import { CardSlot, Chip, Panel, PixelIcon, StatusTag, TitleRow, pixelButton, sameCardProps } from "../ui";
 
 type Props = { frame: CardFrame; reveal: Reveal };
@@ -73,14 +74,14 @@ function ProjectBout({ project: p, reveal }: { project: Project; reveal: Reveal 
           </div>
           <div className="mt-1 flex flex-wrap gap-3">
             {p.live && (
-              <a href={p.live} target="_blank" rel="noopener" className={pixelButton("primary", "px-3.5 py-2.5 text-ps-9")}>
+              <ExternalLink href={p.live} className={pixelButton("primary", "px-3.5 py-2.5 text-ps-9")}>
                 PLAY LIVE ▶<span className="sr-only"> {p.title}</span>
-              </a>
+              </ExternalLink>
             )}
             {p.src && (
-              <a href={p.src} target="_blank" rel="noopener" className={pixelButton("secondary", "px-3.5 py-2.5 text-ps-9")}>
+              <ExternalLink href={p.src} className={pixelButton("secondary", "px-3.5 py-2.5 text-ps-9")}>
                 SOURCE<span className="sr-only"> code for {p.title}</span>
-              </a>
+              </ExternalLink>
             )}
           </div>
         </div>

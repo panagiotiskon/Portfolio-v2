@@ -11,7 +11,7 @@ export type Hud = {
   round: number;
   sub: string;
   subColor: string;
-  /** Short label for the mobile bar ("R3/6", "LA BELLE", "VICTORY"). */
+  /** Short label for the mobile bar ("R3/6", "VICTORY"). */
   short: string;
   shortColor: string;
   /** Section name under the mobile bar's short label, so "R3/6" never has to be decoded. */
@@ -42,14 +42,14 @@ export function computeHud(L: Layout, m: Model, y: number, tick: number): Hud {
   const sub = m.win
     ? `VICTORY · ${m.me}–${m.bug}`
     : m.belle
-      ? "LA BELLE – NEXT TOUCH WINS"
+      ? "NEXT TOUCH WINS"
       : RF[m.round] + (narrow || RF[m.round] === RN[m.round] ? "" : " · " + RN[m.round]);
 
   return {
     round: m.round,
     sub,
     subColor: m.win ? "#3cff7a" : m.belle ? flash : "#a49fbd",
-    short: m.win ? "VICTORY" : m.belle ? "LA BELLE" : `R${m.round}/${TOTAL_ROUNDS}`,
+    short: m.win ? "VICTORY" : `R${m.round}/${TOTAL_ROUNDS}`,
     shortColor: m.win ? "#3cff7a" : m.belle ? flash : "#ffc94a",
     section: RN[m.round],
     sectionAbbr: RS[m.round],

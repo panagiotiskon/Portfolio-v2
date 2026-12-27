@@ -6,10 +6,11 @@ import podium from "./podium.png";
 import { BIO, EXP, GAME, keepDot, LINKS, MANUAL as M, PROFILE, PROJECTS, STACK, TIMELINE, TITLE_ROLE, VICTORY_PITCH } from "@/lib/en-garde/content";
 import { SITE } from "@/lib/site";
 import { LogoTile } from "../en-garde/ui";
+import { ExternalLink } from "../ExternalLink";
 import { CopyEmail } from "./CopyEmail";
 
 const Out = ({ href, children, go }: { href: string; children: React.ReactNode; go?: boolean }) => (
-  <a className={`btn ${go ? "go" : ""}`} href={href} target="_blank" rel="noopener">{children}</a>
+  <ExternalLink className={`btn ${go ? "go" : ""}`} href={href}>{children}</ExternalLink>
 );
 
 /** The booklet from the jewel case. Server-rendered: it works with no script, no WebGL and no patience. */
