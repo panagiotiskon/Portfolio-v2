@@ -43,13 +43,14 @@ Next.js 16 (App Router), React 19, Tailwind CSS v4 via `@tailwindcss/turbopack`.
 - `bout.ts`: state of the fight. `go(stop)` plays one touch when moving one stage forward, otherwise only the camera moves.
 - Each of these owns its own state, and `game.ts` hands them the frame as a `Moment` (`moves.ts`): `venue.ts` (light, crowd, confetti, scoreboard), `cast.ts` (poses, masks, sabres, shadows), `effects.ts` (star, sparks, trails, flash), `lettering.ts` (logo, shouts), `hotspots.ts` (what can be pressed), `pins.ts` (arena labels).
 - `camera.ts`: a shot says what must fit; `frame()` finds the distance for any screen. The wide/tall rule in `fit()` must match the media query in `arcade.css`.
-- **Scrolling is the controller** (`components/arcade/useGame.ts`). `STEPS` is the stages with one step per job and per project, so scrolling alone shows everything; add one in `content.ts` and the page grows by itself.
-  - Wheel and touch over the hall are taken from the page (`feed`): the first 12px start the next step, the rest is passed to `Game.push()`, which sets the fight's tempo (`tempo.ts`). Slow hand, slow motion; a resting finger stops time; let go and it plays on.
+- **Scrolling is the controller** (`components/arcade/scrollController.ts`). `STEPS` (`steps.ts`) is the stages with one step per job and per project, so scrolling alone shows everything; add one in `content.ts` and the page grows by itself.
+  - Wheel and touch over the hall are taken from the page (`push()`): the first 12px start the next step, the rest is passed to `Game.push()`, which sets the fight's tempo (`tempo.ts`). Slow hand, slow motion; a resting finger stops time; let go and it plays on.
   - Scrolling back rewinds: the touch plays in reverse (`Touch.direction`, `Bout.startRewind()`) and the point comes off the board. Moves must therefore stay pure functions of time.
   - Pushing again during a touch hurries it (`rush`), it never skips content. Somebody who never stops scrolling moves on 0.9s and 420px after a step opened.
-  - `owner()` decides who gets a push: a window with more to read, the game, or the page (above the title, below contact).
+  - `receiverOf()` decides who gets a push: a window with more to read, the game, or the page (above the title, below contact).
   - The page itself is lined up with the step unseen (the hall is pinned). Scrollbar, links and menu still move the page and land in `onScroll`. No CSS scroll snap on this page.
-- The stage bar is the scroll bar: `Game.onMove` moves the runner along it (`.rail`). On small screens it is a line above the buttons.
+- `useGame.ts` starts the engine and holds the React state; the keyboard is in `useStageKeys.ts`.
+- The stage bar is the scroll bar: `Game.onMove` moves the runner along it (`stageRunner.ts`, `.rail`). On small screens it is a line above the buttons.
 - First visit: the title and arena say to scroll (`GAME.how`), the gold button shows the turning wheel or thumb and names the next step, and visited stages get a lime mark (`seen`).
 - `components/arcade/podium.png` and `src/app/opengraph-image.png` are captures of the game. Retake them if the cast or the podium shot changes.
 - Copy lives in `GAME` and `MANUAL` in `content.ts`. Reduced motion: the camera cuts, no touches, frames are drawn on demand.

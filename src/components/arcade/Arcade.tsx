@@ -7,7 +7,8 @@ import { SITE } from "@/lib/site";
 import { LogoTile } from "../en-garde/ui";
 import { ExternalLink } from "../ExternalLink";
 import { CopyEmail } from "./CopyEmail";
-import { STEPS, stepOf, useGame } from "./useGame";
+import { STEPS, stepOf } from "./steps";
+import { useGame } from "./useGame";
 import "./arcade.css";
 
 const STAGES = STOPS.slice(2);
