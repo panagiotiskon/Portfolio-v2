@@ -171,7 +171,7 @@ function ribbonFor(m: Model) {
   if (m.podK > 0 || m.win) return { text: `VICTORY ${m.me}-${m.bug} - `, color: "#ffc94a" };
   if (m.riposteP >= 0) return { text: "RIPOSTE! - ", color: "#ff3b4e" };
   if (m.toucheP >= 0) return { text: "TOUCHE! - ", color: "#3cff7a" };
-  if (m.belle) return { text: "LA BELLE - NEXT TOUCH WINS - ", color: "#ffc94a" };
+  if (m.belle) return { text: "NEXT TOUCH WINS - ", color: "#ffc94a" };
   // standby on the title screen so the menu never sits on lit LEDs; it powers on with round 1
   if (m.s.kind === "title") return { text: " ", color: null };
   return { text: `ROUND ${m.round} - ${RN[m.round]} - FENCE_THE_BUG - `, color: "#7a6230" };
