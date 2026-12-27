@@ -4,7 +4,6 @@
   --win-a: #43239a;
   --win-b: #14235f;
   --line: #8f7be0;
-  /* the ink round everything that floats over the hall */
   --night: #0e0a2c;
   --pixel: var(--font-press-start), monospace;
   font: 400 var(--vtb) / 1.22 var(--font-vt323), monospace;
@@ -198,7 +197,7 @@ html:has(.arcade) { scroll-snap-type: none; }
   #stages[data-open="1"] { display: flex; }
   #stages :is(button, a) { width: 100%; min-height: 48px; font-size: 12px; padding-inline: 16px; }
 }
-/* Tall or small screens: the picture on top, the window below it. Same rule as Game.resize().
+/* Tall or small screens: the picture on top, the window below it. Same rule as Camera.fit().
    A phone on its side is small but wide: it keeps the window at the side. */
 @media (max-width: 819.98px) and (min-height: 480.02px), (max-aspect-ratio: 1/1) {
   .hud { inset: 10px 12px auto; gap: 0 9px; }

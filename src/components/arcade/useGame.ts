@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Game, Hit, View } from "@/lib/arcade/game";
-import { STOPS } from "@/lib/arcade/stages";
+import type { Game } from "@/lib/arcade/game";
+import { STOPS, type Hit, type View } from "@/lib/arcade/stages";
 import { EXP, PROJECTS, type StopId } from "@/lib/en-garde/content";
 import { useReducedMotion } from "../useReducedMotion";
 
@@ -62,7 +62,7 @@ export function useGame(forceReducedMotion: boolean) {
     let open = false;
     const cv = canvas.current!;
     engine()
-      .then((m) => (dead ? null : m.Game.create(cv, { still, gone: () => dead, stop: STOPS.indexOf(STEPS[(base = target = clamp(Math.round(where())))].id), onMove, onView: (v) => { if (dead) return; open = v.open; setView(v); if (!v.open) setTip(""); if (v.open) setSeen((s) => (s.includes(v.stop) ? s : [...s, v.stop])); }, pin: (id) => pins.current[id] ?? null })))
+      .then((m) => (dead ? null : m.Game.create(cv, { reducedMotion: still, gone: () => dead, stop: STOPS.indexOf(STEPS[(base = target = clamp(Math.round(where())))].id), onMove, onView: (v) => { if (dead) return; open = v.open; setView(v); if (!v.open) setTip(""); if (v.open) setSeen((s) => (s.includes(v.stop) ? s : [...s, v.stop])); }, pin: (id) => pins.current[id] ?? null })))
       .then((made) => {
         if (!made) return;
         if (dead) return made.dispose();

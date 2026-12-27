@@ -11,6 +11,8 @@ import { SCREEN_H, SCREEN_W } from "./screen";
 const mesh = (m: Mesher, k: Mat = mat()) => new THREE.Mesh(m.build(), k);
 /** A raised piste, as in a final. Everything that happens on it is measured from here. */
 export const PISTE_Y = 0.3;
+/** Shots, sparks and pins are written for a piste 0.14 high: this carries them up with the real one. */
+export const PISTE_LIFT = PISTE_Y - 0.14;
 export const TABLE = { x: -7.5, z: -1.1, yaw: 0.7 };
 export const PODIUM = { x: 7.5, z: -1.1, yaw: -0.7 };
 export const BOARD_X = [-6.24, -3.12, 0, 3.12, 6.24];
@@ -252,7 +254,6 @@ const ADS: { art: string; bg: string }[] = [
 ];
 
 // ---------------------------------------------------------------- build
-/** One ad board, standing on the floor. Its own material, so it can light up. */
 const adBoard = (bg: string, art: string) =>
   mesh(new Mesher().quad([-1.52, 0.04, 0], [1.52, 0.04, 0], [1.52, 0.99, 0], [-1.52, 0.99, 0], "#fff", "#fff", [0, 0, 1, 1], [4, 2]), mat({ map: T.board({ bg, draw: AD_ART[art] }), lit: 0.7 }));
 
