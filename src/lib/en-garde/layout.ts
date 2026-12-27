@@ -25,13 +25,12 @@ export type Pace = "Snappy" | "Normal" | "Leisurely";
 const PACE: Record<Pace, number> = { Snappy: 0.7, Normal: 1, Leisurely: 1.4 };
 
 type SegBase = { y0: number; len: number; xs: number; xe: number };
-export type TitleSeg = SegBase & { kind: "title"; round: 1 };
+export type TitleSeg = SegBase & { kind: "title" };
 export type TransSeg = SegBase & {
   kind: "trans";
   from: number;
   to: number;
   sign: number;
-  first: boolean;
   belle: boolean;
   lastB: number | null;
   nB: number;
@@ -39,7 +38,6 @@ export type TransSeg = SegBase & {
 export type ToucheSeg = SegBase & {
   kind: "touche";
   card: number;
-  t: number;
   round: number;
   R: number;
   B: number;
@@ -98,7 +96,6 @@ export type Layout = {
   segs: Seg[];
   /** Page-space snap areas: `span` > 0 is a reading pause, free scrolling inside it. */
   snaps: { y: number; span: number }[];
-  allSnaps: number[];
   cardSnap: Record<number, number>;
   win: Record<number, CardWindow>;
   /** Card id → index of the touché segment that reveals it. */
@@ -144,18 +141,18 @@ export function computeLayout(
   const areaH = Math.max(Math.min(240, Math.round(Hs * 0.4)), fencerTop - areaTop - 8);
   const gutter = Math.max(mob ? 16 : 12, Math.ceil(view.insetX ?? 0));
 
-  const segs: Seg[] = [{ kind: "title", y0: 0, len: TI, xs: 30, xe: 30, round: 1 }];
-  let y = TI, x = 30, t = 0;
+  const segs: Seg[] = [{ kind: "title", y0: 0, len: TI, xs: 30, xe: 30 }];
+  let y = TI, x = 30;
   for (const [r, cards] of ROUNDS) {
-    const first = r === 2, belle = r === ROUNDS[ROUNDS.length - 1][0];
-    const tr: TransSeg = { kind: "trans", from: r - 1, to: r, y0: y, len: TB, xs: x, sign: x + 90, xe: x + 110, first, belle, lastB: null, nB: 0 };
+    const belle = r === ROUNDS[ROUNDS.length - 1][0];
+    const tr: TransSeg = { kind: "trans", from: r - 1, to: r, y0: y, len: TB, xs: x, sign: x + 90, xe: x + 110, belle, lastB: null, nB: 0 };
     segs.push(tr);
     x = tr.xe;
     y += tr.len;
     cards.forEach((card, n) => {
       const R = x + (n ? 18 : 24);
       const nextT = n < cards.length - 1;
-      const g: ToucheSeg = { kind: "touche", card, t: t++, round: r, y0: y, len: TU, xs: x, R, B: R + REACH + 3, TB: R + REACH + 8, final: card === FINAL_CARD, nextT, xe: nextT ? R + 18 : R };
+      const g: ToucheSeg = { kind: "touche", card, round: r, y0: y, len: TU, xs: x, R, B: R + REACH + 3, TB: R + REACH + 8, final: card === FINAL_CARD, nextT, xe: nextT ? R + 18 : R };
       x = g.xe;
       y += TU;
       segs.push(g);
@@ -220,7 +217,6 @@ export function computeLayout(
   return {
     mob, W, H, gutter, S, Wa, Ha, pisteTop, camFrac, hudH, areaTop, areaH, segs,
     snaps: mob ? [] : snaps.map((v) => ({ y: pageY({ holds }, v), span: holds.find((h) => h.at === v)?.len ?? 0 })),
-    allSnaps: snaps,
     cardSnap, win, segOf, end,
     lift: W < 760 ? 12 : 26,
     trackH: Math.round(end + paused + H),

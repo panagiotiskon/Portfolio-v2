@@ -3,7 +3,7 @@ import type { IconName } from "./content";
 
 type Grid = string[];
 
-const ICONS: Record<Exclude<IconName, "badgeG" | "orbG">, Grid> = {
+const ICONS: Record<Exclude<IconName, "badgeG">, Grid> = {
   blade: ["..........kk", ".........kwk", "........kwk.", ".......kwk..", "......kwk...", ".....kwk....", "....kwk.....", ".k.kwk......", "..kgk.......", ".kgkg.......", "kgk..k......", "kk.........."],
   armor: ["...kk..kk...", "..kwwkkwwk..", ".kwwwwwwwwk.", "kwwwwsswwwwk", "kwkwwsswwkwk", "kk.kwsswk.kk", "...kwsswk...", "...kwwwwk...", "...kwwwwk...", "...kssssk...", "...kwwwwk...", "....kkkk...."],
   shield: ["kkkkkkkkkkkk", "kssssssssssk", "kswwwwwwwwsk", "kswwGGGGwwsk", "kswwGwwGwwsk", "kswwGGGGwwsk", ".kswwGGwwsk.", ".kswwwwwwsk.", "..kswwwwsk..", "...kswwsk...", "....kssk....", ".....kk....."],
@@ -16,7 +16,6 @@ const ICONS: Record<Exclude<IconName, "badgeG" | "orbG">, Grid> = {
   cards: ["wwwwww......", "wggggw......", "wggwwwwww...", "wggwrrrrw...", "wggwrrwwwwww", "wggwrrwkkkkw", "wggwrrwkkkkw", "wwwwrrwkkkkw", "...wrrwkkkkw", "...wwwwkkkkw", "......wkkkkw", "......wwwwww"],
   diploma: ["............", "............", "..........kk", "........kkpk", "......kkppk.", "....kkpppk..", "..kkppppk...", "kkpppprk....", "kppppkrk....", "kpppk.rrk...", ".kkk...rk...", "............"],
   badge: ["...kkkkkk...", "..kGGGGGGk..", ".kGGGwwGGGk.", "kGGGGwwGGGGk", "kGwwwwwwwwGk", "kGGwwwwwwGGk", "kGGGwwwwGGGk", "kGGwwkkwwGGk", ".kGwkGGkwGk.", "..kGGGGGGk..", "...kkkkkk...", "............"],
-  orb: ["....kkkk....", "..kkGGGGkk..", ".kGGwwGGGGk.", ".kGwwGGGGGk.", "kGGwGGGGGGGk", "kGGGGGGGGGGk", "kGGGGGGGGGDk", "kGGGGGGGGGDk", ".kGGGGGGGDk.", ".kGGGGGGDDk.", "..kkGDDDkk..", "....kkkk...."],
   bug: ["..k......k..", "...k....k...", "....kkkk....", "...krrrrk...", "k.krwkkwrk.k", ".kkrrrrrrkk.", "..krrkkrrk..", "kkkrrrrrrkkk", "..krrkkrrk..", ".kkrrrrrrkk.", "k..krrrrk..k", "....kkkk...."],
   lock: ["....kkkk....", "...kssssk...", "..ksk..ksk..", "..ks....sk..", "..ks....sk..", ".kkkkkkkkkk.", ".kggggggggk.", ".kgggkkgggk.", ".kgggkkgggk.", ".ggggkkgggg.", ".kddddddddk.", ".kkkkkkkkkk."],
   term: ["kkkkkkkkkkkk", "krkgkGkssssk", "kkkkkkkkkkkk", "kzzzzzzzzzzk", "kzGzzzzzzzzk", "kzzGzzzzzzzk", "kzzzGzzzzzzk", "kzzGzzzzzzzk", "kzGzzzwwwzzk", "kzzzzzzzzzzk", "kzzzzzzzzzzk", "kkkkkkkkkkkk"],
@@ -25,14 +24,13 @@ const ICONS: Record<Exclude<IconName, "badgeG" | "orbG">, Grid> = {
 };
 
 /** Palette-swapped variants: [base icon, colour-key remap]. */
-const VARIANTS: Record<"badgeG" | "orbG", [keyof typeof ICONS, Record<string, string>]> = {
+const VARIANTS: Record<"badgeG", [keyof typeof ICONS, Record<string, string>]> = {
   badgeG: ["badge", { G: "g" }],
-  orbG: ["orb", { G: "g", D: "d" }],
 };
 
 const ICOL: Record<string, string> = {
   k: "#1b1530", w: "#f2efe6", s: "#b8c3d8", g: "#ffc94a", d: "#8a5a12", r: "#ff3b4e", G: "#3cff7a",
-  D: "#145a32", b: "#5aa7ff", p: "#e8dcb8", n: "#3b3754", z: "#0b0a17",
+  b: "#5aa7ff", p: "#e8dcb8", n: "#3b3754", z: "#0b0a17",
 };
 
 export type IconSet = Record<IconName, string>;

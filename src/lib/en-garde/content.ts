@@ -61,7 +61,7 @@ export const STATS: [string, number][] = [
 
 export type IconName =
   | "blade" | "armor" | "shield" | "scroll" | "trophy" | "star" | "medal" | "globe" | "cards"
-  | "diploma" | "badge" | "badgeG" | "orb" | "orbG" | "bug" | "lock" | "term" | "inbox" | "mail";
+  | "diploma" | "badge" | "badgeG" | "bug" | "lock" | "term" | "inbox" | "mail";
 
 /** The stack in the 3D game and its manual: by group, strongest first. */
 export const STACK: [string, string[]][] = [
@@ -92,7 +92,6 @@ export type Experience = {
   brand: string;
   accent: string;
   logo?: LogoName;
-  current?: boolean;
   bullets: string[];
 };
 
@@ -105,7 +104,6 @@ export const EXP: Experience[] = [
     brand: "#b0122c",
     accent: "#ff6b7f",
     logo: "kotsovolos",
-    current: true,
     bullets: [
       "Build and optimize the Kotsovolos website and the KRetail B2B/B2C app for in-store sales agents (ReactJS, RxJS).",
       "Analyze & implement new features focused on performance, scalability and UX.",
@@ -240,8 +238,8 @@ export const GAME = {
     contact: { name: "Contact", thing: "Podium" },
   } satisfies Record<StopId, { name: string; thing: string }>,
   /** Voxel shouts. Capitals only: they are drawn from the 8x8 face. */
-  shout: { go: "ALLEZ!", touch: "TOUCH!", steal: "CHEAP SHOT!", ko: "K.O.!", back: "REWIND" },
-  /** The Bug scores while you read. A stage without a line shows only the shout. */
+  shout: { go: "ALLEZ!", touch: "TOUCH!", ko: "K.O.!", back: "REWIND" },
+  /** The Bug scores while you read. A stage without a line shows only the lamp. */
   steals: {
     experience: "A regression. It passed code review.",
     projects: "Somebody deployed on a Friday.",

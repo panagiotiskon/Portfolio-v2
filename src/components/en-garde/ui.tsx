@@ -150,19 +150,17 @@ export function CardSlot({ card, frame, children }: { card: number; frame: CardF
  * The bordered pixel box every card is drawn in. Height is capped to the free arena area.
  * Content that doesn't fit is scrolled by the page scroll (CardScroll), not by the user directly:
  * one scroller, so a swipe always means the same thing. With the mobile keyboard open it falls
- * back to native scrolling so a form field can still be reached.
+ * back to native scrolling.
  */
 export function Panel({
   accent,
   extraShadow,
-  drop = true,
   className,
   children,
 }: {
   accent?: string;
   /** Replaces the default drop shadow (e.g. a glow). */
   extraShadow?: string;
-  drop?: boolean;
   className?: string;
   children: ReactNode;
 }) {
@@ -184,7 +182,7 @@ export function Panel({
         className={cx(
           "box-border max-h-(--area-h) w-full pixel-border-4",
           read == null ? "scrollbar-pixel overflow-y-auto" : "overflow-y-hidden",
-          drop && !extraShadow && "pixel-drop",
+          !extraShadow && "pixel-drop",
         )}
         style={style}
       >

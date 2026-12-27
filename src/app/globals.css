@@ -67,8 +67,6 @@
   --vts: 20px;
   --hmin: 0px;
   --tap: 0px;
-  --stack: row;
-  --field-min: 130px;
 }
 @media (max-width: 599.98px) {
   :root {
@@ -84,8 +82,6 @@
     --vts: 20px;
     --hmin: 14px;
     --tap: 44px;
-    --stack: column;
-    --field-min: 100%;
   }
 }
 

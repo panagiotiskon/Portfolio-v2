@@ -225,7 +225,7 @@ export const TROPHIES: (() => Mesher)[] = [
 const MASK = 2;
 const maskShell = () =>
   new Mesher().lathe([[0.1, 0.17, "#aeb8d2"], [0.15, 0.22, "#fff"], [0.178, 0.32, "#fff"], [0.172, 0.42, "#fff"], [0.115, 0.505, "#fff"], [0, 0.53, "#fff"]], 8, { sx: 1.14, wrap: headWrap }).place(turn(0, -Math.PI / 2, 0, [0, 0, 0]));
-export const duckMesh = () =>
+const duckMesh = () =>
   new Mesher()
     .lathe([[0.1, 0, "#e09a20"], [0.24, 0.08, "#ffc94a"], [0.25, 0.2, "#ffd84a"], [0.12, 0.32, "#ffe98a"], [0, 0.33, "#ffe98a"]], 8, { sx: 1.25 })
     .lathe([[0.08, 0.28, "#ffc94a"], [0.17, 0.38, "#ffd84a"], [0.16, 0.5, "#ffe98a"], [0, 0.58, "#fff3b0"]], 8, { at: [0.12, 0, 0] })
@@ -246,7 +246,7 @@ const AD_ART: Record<string, (c: T.Ctx) => void> = {
   talk: (c) => { T.text(c, "TALK TO", 6, 6, "#ffc94a"); T.text(c, "DUCK", 6, 18, "#fff", { k: 2, drop: "#1b1530" }); },
   duck: (c) => { AD_ART.talk(c); c.fillStyle = "#ffd84a"; c.fillRect(86, 18, 28, 14); c.fillRect(100, 6, 16, 14); c.fillStyle = "#ff8a3c"; c.fillRect(116, 12, 7, 4); c.fillStyle = "#1b1530"; c.fillRect(109, 10, 3, 3); },
 };
-export const ADS: { art: string; bg: string }[] = [
+const ADS: { art: string; bg: string }[] = [
   { art: "cola", bg: "#e0243c" }, { art: "kotsovolos", bg: "#b0122c" }, { art: "logicea", bg: "#f2efe6" }, { art: "towels", bg: "#28b8b0" }, { art: "talk", bg: "#2c55dc" },
 ];
 
@@ -409,14 +409,14 @@ export function buildHall(scene: THREE.Scene, screenTex: THREE.Texture) {
     o.add(mesh(new Mesher().box(0, -0.2, 0, 0.045, 0.6, 0.03, "#8a5a24", "#c08a3c")));
     o.position.set(s.x, 0.95 + s.row * RISE + 1.12, STANDS[0].z - s.row * RUN - 0.23);
     scene.add(o);
-    return { o, y: o.position.y, x: s.x };
+    return { o, y: o.position.y };
   });
 
   const c = crowd();
   scene.add(c.o);
   const conf = confetti(new THREE.Vector3(PODIUM.x, 0, PODIUM.z), PODIUM.yaw), rain = confetti(new THREE.Vector3(1.6, 0.6, 0), 0);
   scene.add(conf.o, rain.o);
-  return { crowd: c, confetti: conf, rain, boards, big, screen, sign, caseMat, bulbs, star, hands, table, trophies, podium, duck, signs, near, beams };
+  return { crowd: c, confetti: conf, rain, boards, big, screen, sign, bulbs, star, hands, table, trophies, podium, duck, signs, near, beams };
 }
 export type Hall = ReturnType<typeof buildHall>;
 

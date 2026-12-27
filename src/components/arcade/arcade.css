@@ -53,7 +53,6 @@ html:has(.arcade) { scroll-snap-type: none; }
 .bar-l { color: var(--color-lime); }
 .bar-r { color: #ff9aa6; text-align: right; }
 .life { display: flex; gap: 3px; height: 18px; padding: 3px; background: #0e0a2c; box-shadow: 0 0 0 2px var(--hi); }
-.bar-l .life { flex-direction: row; }
 .bar-r .life { flex-direction: row-reverse; }
 .life i { flex: 1; background: #3d1030; }
 .bar-l .life i { --c: var(--color-lime); --c2: #15803e; }
@@ -239,7 +238,7 @@ html:has(.arcade) { scroll-snap-type: none; }
 @media (max-height: 340px) and (min-aspect-ratio: 1/1) { .hub-top p { display: none; } }
 
 /* ---------------------------------------------------------------- the booklet */
-.manual { --ink: #1b1530; --spot: #b30f2c; --paper: #d9d6e6; --rule: #1b1530; position: relative; color: var(--ink); background: var(--paper); }
+.manual { --ink: #1b1530; --spot: #b30f2c; --paper: #d9d6e6; position: relative; color: var(--ink); background: var(--paper); }
 .manual ::selection { background: var(--spot); color: #fff; }
 .manual > :not(.cover, .support) a:focus-visible { outline-color: var(--ink); }
 .manual .one { white-space: nowrap; }
@@ -271,7 +270,6 @@ html:has(.arcade) { scroll-snap-type: none; }
 .kit dt { font: 400 clamp(13px, 1.5vw, 19px) / 1.4 var(--font-press-start), monospace; }
 .kit dd { display: flex; flex-wrap: wrap; gap: 2px 22px; margin-top: 6px; }
 .keys { display: grid; }
-.keys + p { margin-top: 20px; }
 .keys div { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; padding: 10px 0; border-bottom: 2px solid #8f88ad; }
 .keys dt { color: var(--spot); }
 .job { display: grid; grid-template-columns: 220px 1fr; gap: 20px 40px; padding-block: 28px; border-top: 3px solid var(--ink); }

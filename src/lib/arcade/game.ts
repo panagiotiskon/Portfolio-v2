@@ -317,7 +317,7 @@ export class Game {
     this.emit({ stop: STOPS[this.stop], open: false, lamp: null, steal: "", score: this.score });
   }
   private square() {
-    this.pan.rig.yaw = this.pan.rig.nod = 0;
+    this.pan.rig.yaw = 0;
     this.stun = 0;
     for (const r of [this.pan.rig, this.bug.rig]) r.root.rotation.set(0, 0, 0);
   }
