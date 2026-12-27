@@ -886,6 +886,7 @@ export class Game {
       ["trophies", TABLE.x, this.wide ? 2.2 : -0.3, this.wide ? TABLE.z : 1.6], ["contact", PODIUM.x, this.wide ? 1.75 : -0.3, this.wide ? PODIUM.z : 1.6],
     ];
     const { w, h } = this.css, put: [number, number, number][] = [];
+    const short = this.wide && h <= 480; // a phone on its side: the prompt is one line on top, and the floor is lower
     // measure them all, then move them all: taking turns makes the browser lay out the page every time
     const els = at.map(([id]) => { const el = this.o.pin(id); return el && { el, w: el.offsetWidth, h: el.offsetHeight }; });
     for (const [i, [, x, y, z]] of at.entries()) {
@@ -893,10 +894,15 @@ export class Game {
       if (!e) continue;
       v.set(x, y, z).project(this.cam);
       const half = e.w / 2 + 8;
-      const px = Math.max(half, Math.min(w - half, (v.x * 0.5 + 0.5) * w));
-      let py = Math.max(130, Math.min(h - 170, (0.5 - v.y * 0.5) * h));
-      // labels never sit on each other: the later one moves up
-      for (const [ox, oy, oh] of put) if (Math.abs(ox - px) < half + oh && Math.abs(oy - py) < e.h + 12) py = Math.max(e.h + 64, oy - e.h - 14);
+      const inside = (x: number) => Math.max(half, Math.min(w - half, x));
+      let px = inside((v.x * 0.5 + 0.5) * w);
+      let py = Math.max(130, Math.min(h - (short ? 100 : 170), (0.5 - v.y * 0.5) * h));
+      // labels never sit on each other: the later one moves up, or aside when there is no room above
+      for (const [ox, oy, oh] of put) {
+        if (Math.abs(ox - px) >= half + oh || Math.abs(oy - py) >= e.h + 12) continue;
+        py = Math.max(short ? 130 : e.h + 64, oy - e.h - 14);
+        if (Math.abs(oy - py) < e.h + 12) px = inside(ox + (px < ox ? -1 : 1) * (half + oh));
+      }
       put.push([px, py, half]);
       const to = `translate(${Math.round(px)}px, ${Math.round(py)}px) translate(-50%, -100%)`;
       if (this.put.get(e.el) !== to) { this.put.set(e.el, to); e.el.style.transform = to; }
@@ -908,7 +914,8 @@ export class Game {
     const w = this.canvas.clientWidth, h = this.canvas.clientHeight, dpr = Math.min(2, window.devicePixelRatio || 1);
     if (!w || !h) return;
     this.css = { w, h };
-    this.wide = w >= 820 && w / h > 1;
+    // same rule as the media query in arcade.css; a phone on its side counts as wide
+    this.wide = w / h > 1 && (w >= 820 || h <= 480);
     // whole device pixels per game pixel, about 240 lines on the short side
     const px = Math.max(1, Math.round((Math.min(w, h) * dpr) / 236)), lw = Math.ceil((w * dpr) / px), lh = Math.ceil((h * dpr) / px);
     this.screen.size(lw, lh);

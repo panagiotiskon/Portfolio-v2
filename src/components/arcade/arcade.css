@@ -63,7 +63,7 @@ html:has(.arcade) { scroll-snap-type: none; }
 @keyframes lamp { 50% { background: #fff; } }
 .score { display: flex; gap: 3px; }
 .score b { display: grid; place-items: center; width: 46px; height: 46px; font: 400 24px / 1 var(--font-press-start), monospace; color: #fff; background: #0e0a2c; box-shadow: 0 0 0 2px var(--hi), inset 0 -23px 0 #2a1c66; text-indent: 3px; }
-.steal { grid-column: 1 / -1; justify-self: center; margin-top: 10px !important; padding: 6px 14px; color: #fff; background: var(--color-crimson-dk); }
+.hud .steal { grid-column: 1 / -1; justify-self: center; margin-top: 10px; padding: 3px 10px; color: #fff; background: var(--color-crimson-dk); }
 .steal[data-on="0"] { visibility: hidden; }
 
 /* ---------------------------------------------------------------- title */
@@ -91,12 +91,13 @@ html:has(.arcade) { scroll-snap-type: none; }
 .hub[data-on="0"] { visibility: hidden; }
 .hub-top { position: absolute; left: 28px; top: 104px; max-width: 290px; text-shadow: 2px 2px 0 #0e0a2c, -2px 2px 0 #0e0a2c, 0 0 0 #0e0a2c; }
 .hub-top h2 { display: flex; align-items: center; gap: 14px; font-size: clamp(17px, 2.3vw, 34px); color: var(--color-gold); }
-.hub-top p { margin-top: 10px; }
+.hub-top p { margin-top: 10px; text-wrap: balance; }
 /* a stage already visited wears a lime corner */
 :is(.pin, #stages button)[data-seen="1"]::before { content: ""; position: absolute; right: 5px; top: 5px; width: 7px; height: 7px; background: var(--color-lime); box-shadow: 0 0 0 1px #0e0a2c; }
 .pin { position: absolute; left: 0; top: 0; display: grid; place-content: center; min-height: 34px; padding: 6px 12px; font: 400 11px / 1.2 var(--font-press-start), monospace; cursor: pointer; color: #fff; border: 0; background: var(--win-b); box-shadow: inset 2px 2px 0 var(--line), inset -2px -2px 0 #0a0f33, 0 0 0 2px #0e0a2c; will-change: transform; }
 .pin::after { content: ""; position: absolute; left: calc(50% - 8px); top: 100%; border: 8px solid #0000; border-top-color: #0e0a2c; }
 .pin:is(:hover, :focus-visible) { background: var(--color-gold); color: #1b1530; }
+.pin:active { box-shadow: inset 2px 2px 0 #0a0f33, inset -2px -2px 0 var(--line), 0 0 0 2px #0e0a2c; }
 @media (hover: none) { .pin { min-height: 44px; } }
 .tip { position: fixed; left: 0; top: 0; z-index: 5; padding: 4px 10px; pointer-events: none; color: #1b1530; background: var(--color-gold); font-size: var(--vts); }
 .tip[data-on="0"] { visibility: hidden; }
@@ -119,7 +120,7 @@ html:has(.arcade) { scroll-snap-type: none; }
 .win h3 { font-size: 12px; color: var(--color-gold); margin-top: 4px; }
 .win .sub { margin-top: 6px; color: var(--color-gold); }
 .win .when { font-size: var(--vts); color: var(--hi); }
-.win .more { position: sticky; bottom: -12px; align-self: center; margin: -40px 0 -8px; padding: 6px 10px 4px; line-height: 0; color: #1b1530; background: var(--color-gold); box-shadow: 0 0 0 2px #0e0a2c; pointer-events: none; animation: nudge 0.9s steps(1) infinite; }
+.win .more { position: sticky; bottom: -12px; align-self: flex-end; margin: -40px 0 -8px; padding: 6px 10px 4px; line-height: 0; color: #1b1530; background: var(--color-gold); box-shadow: 0 0 0 2px #0e0a2c; pointer-events: none; animation: nudge 0.9s steps(1) infinite; }
 .win .more .arrow { rotate: 90deg; }
 /* gone, not hidden: a hidden arrow still made the window a few px too tall, and that ate a push of the wheel */
 .win[data-more="0"] .more { display: none; }
@@ -195,14 +196,15 @@ html:has(.arcade) { scroll-snap-type: none; }
   #stages[data-open="1"] { display: flex; }
   #stages :is(button, a) { width: 100%; min-height: 48px; font-size: 12px; padding-inline: 16px; }
 }
-/* Tall or small screens: the picture on top, the window below it. Same rule as Game.resize(). */
-@media (max-width: 819.98px), (max-aspect-ratio: 1/1) {
+/* Tall or small screens: the picture on top, the window below it. Same rule as Game.resize().
+   A phone on its side is small but wide: it keeps the window at the side. */
+@media (max-width: 819.98px) and (min-height: 480.02px), (max-aspect-ratio: 1/1) {
   .hud { inset: 10px 12px auto; gap: 0 9px; }
   .score b { width: 34px; height: 36px; font-size: 18px; }
   .bar { font-size: 10px; }
   .life { height: 15px; }
-  .steal { margin-top: 8px !important; font-size: var(--vts); line-height: 1.05; text-align: center; }
-  .win { left: 10px; right: 10px; top: 50%; bottom: 88px; width: auto; height: auto; max-height: max-content; margin-block: 0; padding: 18px 18px 20px; }
+  .hud .steal { margin-top: 8px; font-size: var(--vts); line-height: 1.05; text-align: center; }
+  .win { left: 10px; right: 10px; top: 50%; bottom: 88px; width: auto; max-height: calc(50% - 88px); margin-block: 0; padding: 18px 18px 20px; }
   .ctl { inset-inline: 10px; bottom: max(12px, env(safe-area-inset-bottom)); gap: 8px; }
   .ctl .btn { padding-inline: 11px; font-size: 11px; }
   .ctl .onoff { display: none; }
@@ -210,7 +212,6 @@ html:has(.arcade) { scroll-snap-type: none; }
   .stack > div { grid-template-columns: 1fr; gap: 4px; }
   .hub-top { inset: auto 20px 84px; max-width: none; text-align: center; }
   .hub-top h2 { justify-content: center; }
-  .hub-top p { text-wrap: balance; }
   /* small window: buttons first, the long version is in the manual */
   .win .desc { display: none; }
   .tabs button { padding-inline: 8px; font-size: 10px; }
@@ -226,9 +227,16 @@ html:has(.arcade) { scroll-snap-type: none; }
 /* A phone on its side has no room for both */
 @media (max-height: 480px) and (min-aspect-ratio: 1/1) {
   .win { top: 64px; bottom: 68px; max-height: calc(100% - 132px); padding: 12px 14px; width: 48%; }
+  .stats, .stack > div { grid-template-columns: 1fr; }
+  .rows button { grid-template-columns: 5em minmax(0, 1fr); gap: 0 8px; }
+  .arcade .row.pair { grid-template-columns: repeat(auto-fit, minmax(136px, 1fr)); }
+  .row.pair .btn { padding-inline: 10px; font-size: 11px; }
+  /* the Bug's line goes in the half the window leaves free: every stage that has one opens on the right */
+  .hud .steal { justify-self: start; max-width: 46%; text-wrap: balance; box-sizing: border-box; margin-top: 8px; font-size: var(--vts); line-height: 1.05; }
   .runner { display: none; } /* he would stand on the window; the lime line still shows the way */
-  .hud { top: 6px; } .ctl { bottom: 6px; } .title .tiny { display: none; } .title { padding-top: 40px; gap: 6px; } .hub-top { left: 14px; top: 62px; max-width: 200px; font-size: var(--vts); line-height: 1.05; } .hub-top h2 { font-size: 16px; } .hub-top .hand { display: none; } .hub-top p { margin-top: 6px; }
+  .hud { top: 6px; } .ctl { bottom: 6px; } .title .tiny { display: none; } .title { padding-top: 40px; gap: 6px; } .hub-top { left: 14px; top: 62px; max-width: none; font-size: var(--vts); line-height: 1.05; } .hub-top h2 { font-size: 16px; } .hub-top .hand { display: none; } .hub-top p { margin-top: 6px; }
 }
+@media (max-height: 340px) and (min-aspect-ratio: 1/1) { .hub-top p { display: none; } }
 
 /* ---------------------------------------------------------------- the booklet */
 .manual { --ink: #1b1530; --spot: #b30f2c; --paper: #d9d6e6; --rule: #1b1530; position: relative; color: var(--ink); background: var(--paper); }
