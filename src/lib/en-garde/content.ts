@@ -51,12 +51,12 @@ export const PROFILE = [
 ] as const;
 
 export const STATS: [string, number][] = [
-  ["FRONTEND", 9],
-  ["BACKEND", 8],
-  ["CREATIVITY", 9],
+  ["FRONTEND", 10],
+  ["BACKEND", 10],
+  ["CREATIVITY", 10],
   ["CURIOSITY", 10],
-  ["ADAPTABILITY", 8],
-  ["TEAMWORK", 10],
+  ["ADAPTABILITY", 10],
+  ["COMMUNICATION", 10],
 ];
 
 export type IconName =
