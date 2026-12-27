@@ -65,8 +65,8 @@ export type IconName =
 
 /** The stack in the 3D game and its manual: by group, strongest first. */
 export const STACK: [string, string[]][] = [
-  ["Frontend", ["React", "Redux-Observables", "JavaScript", "Material UI", "Tailwind"]],
-  ["Backend", ["Java + Spring Boot", "Node.js", "REST APIs", "Microservices"]],
+  ["Frontend", ["React", "Redux", "RxJS", "JavaScript", "Material UI", "Tailwind"]],
+  ["Backend", ["Java", "Spring Boot", "Node.js", "REST APIs", "Microservices"]],
 ];
 /** The same thing as single items, for the shelves on /classic. */
 export const EQUIPPED: [string, IconName][] = [
