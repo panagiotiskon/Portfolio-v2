@@ -7,6 +7,7 @@ import { ramp01 } from "./moves";
 const DISTANCE = 2.2;
 const LETTER_WIDTH = 8;
 const LOGO_THICKENS_AT = 1.5;
+const SHOUT_WAITS_FOR_CONTACT = 0.045;
 
 type Shout = { mesh: THREE.Group; time: number; seconds: number };
 type LogoState = { onTitle: boolean; reducedMotion: boolean; bootTime: number };
@@ -45,7 +46,6 @@ export class Lettering {
 
   shout(words: string, tone: Tone, seconds: number) {
     const mesh = this.words.get(words) ?? this.makeShout(words, tone);
-    mesh.visible = true;
     this.current = { mesh, time: 0, seconds };
   }
 
@@ -100,6 +100,7 @@ export class Lettering {
     const { mesh, seconds } = shout;
     const half = this.halfPicture();
     shout.time += dt;
+    mesh.visible = shout.time > SHOUT_WAITS_FOR_CONTACT;
     const arrival = Math.min(1, shout.time / 0.14);
     const departure = Math.max(0, Math.min(1, (shout.time - seconds) / 0.18));
     const widthToFill = half.width * 2 * (this.camera.wide ? 0.62 : 0.86);
